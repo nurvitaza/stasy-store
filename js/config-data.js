@@ -803,3 +803,36 @@ window.STORE_SCHEDULE = {
     }
   ]
 };
+
+window.STORE_BUNDLES = [
+  {
+    id: "bundle-nonton-musik",
+    badge: "Hemat Rp10.000",
+    title: "Paket Nonton + Musik",
+    subtitle: "Netflix 4K (1P1U) + Spotify Famplan · 1 Bulan",
+    apps: ["netflix", "spotify"],
+    originalPrice: 49000,
+    price: 39000,
+    accent: "linear-gradient(135deg, rgba(229, 9, 20, 0.25), rgba(29, 185, 84, 0.22))"
+  },
+  {
+    id: "bundle-ai-pro",
+    badge: "Hemat Rp18.000",
+    title: "Paket Produktif AI",
+    subtitle: "ChatGPT Plus + Claude AI Pro (Sharing) · 1 Bulan",
+    apps: ["chatgpt", "claude"],
+    originalPrice: 117000,
+    price: 99000,
+    accent: "linear-gradient(135deg, rgba(16, 163, 127, 0.25), rgba(217, 119, 87, 0.25))"
+  },
+  {
+    id: "bundle-kreator",
+    badge: "Best Value",
+    title: "Paket Kreator Konten",
+    subtitle: "CapCut Pro (Sharing) + Canva Pro (Invite) · 1 Bulan",
+    apps: ["capcut", "canva"],
+    originalPrice: 23000,
+    price: 19000,
+    accent: "linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(139, 92, 246, 0.24))"
+  }
+];

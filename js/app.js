@@ -147,9 +147,140 @@
       )
       .join("");
 
+    // Sync floating WA button with config
+    const waFloat = document.getElementById("waFloatBtn");
+    if (waFloat) {
+      waFloat.href = buildWhatsAppUrl(CFG.whatsappNumber, `Halo Admin ${CFG.storeName}, saya mau tanya produk premiumnya.`);
+    }
+
     updateCartBadge();
     renderNotifications();
     bindGlobalEvents();
+    startFlashCountdown();
+  }
+
+  // Daily midnight countdown timer (WIB / local) for Flash Sale bundles
+  function getCountdownParts() {
+    const now = new Date();
+    const end = new Date(now);
+    end.setHours(23, 59, 59, 999);
+    const diffSec = Math.max(0, Math.floor((end - now) / 1000));
+    const h = String(Math.floor(diffSec / 3600)).padStart(2, "0");
+    const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
+    const s = String(diffSec % 60).padStart(2, "0");
+    return { h, m, s };
+  }
+
+  function updateCountdownEls() {
+    const { h, m, s } = getCountdownParts();
+    document.querySelectorAll("[data-cd-h]").forEach((el) => (el.textContent = h));
+    document.querySelectorAll("[data-cd-m]").forEach((el) => (el.textContent = m));
+    document.querySelectorAll("[data-cd-s]").forEach((el) => (el.textContent = s));
+  }
+
+  function startFlashCountdown() {
+    updateCountdownEls();
+    setInterval(updateCountdownEls, 1000);
+  }
+
+  function renderFlashSaleSection() {
+    const bundles = window.STORE_BUNDLES || [];
+    if (!bundles.length) return "";
+    const { h, m, s } = getCountdownParts();
+    return `
+      <section class="flash-sale-box">
+        <div class="flash-head">
+          <div>
+            <span class="flash-eyebrow">⚡ FLASH SALE HARI INI</span>
+            <h3 class="flash-title">Paket Bundling Hemat</h3>
+          </div>
+          <div class="countdown-wrap" aria-label="Sisa waktu promo hari ini">
+            <span class="cd-label">Berakhir dalam</span>
+            <div class="cd-digits">
+              <span class="cd-seg" data-cd-h>${h}</span><span class="cd-sep">:</span>
+              <span class="cd-seg" data-cd-m>${m}</span><span class="cd-sep">:</span>
+              <span class="cd-seg" data-cd-s>${s}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bundle-grid">
+          ${bundles
+            .map(
+              (b) => `
+              <article class="bundle-card" style="background:${b.accent}">
+                <div class="bundle-top">
+                  <div class="bundle-logos">
+                    ${b.apps
+                      .map((appId) => `<img src="${escapeHtml(getAppLogoPath(appId))}" alt="${escapeHtml(appId)}" />`)
+                      .join("")}
+                  </div>
+                  <span class="bundle-badge">${escapeHtml(b.badge)}</span>
+                </div>
+                <h4 class="bundle-title">${escapeHtml(b.title)}</h4>
+                <p class="bundle-sub">${escapeHtml(b.subtitle)}</p>
+                <div class="bundle-bottom">
+                  <div>
+                    <span class="bundle-strike">${formatIDR(b.originalPrice)}</span>
+                    <div class="bundle-price">${formatIDR(b.price)}</div>
+                  </div>
+                  <button type="button" class="btn-pill btn-primary-orange" style="height:34px;padding:0 13px;font-size:0.78rem" data-bundle-id="${escapeHtml(b.id)}">
+                    Ambil Paket →
+                  </button>
+                </div>
+              </article>`
+            )
+            .join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function openBundleCheckout(bundleId) {
+    const b = (window.STORE_BUNDLES || []).find((x) => x.id === bundleId);
+    if (!b) return;
+    openCheckoutModal(
+      [
+        {
+          productId: b.id,
+          productName: b.title,
+          pkgId: b.id,
+          pkgLabel: b.subtitle,
+          price: b.price,
+          qty: 1,
+          note: "Paket Bundling Flash Sale"
+        }
+      ],
+      false
+    );
+  }
+
+  function renderOrderStepsSection() {
+    return `
+      <section class="steps-section">
+        <div class="sub-section-head">
+          <h3>Cara Order Super Cepat (3 Langkah)</h3>
+          <span style="font-size:0.78rem;color:var(--text-muted)">Aktif dalam 1–5 menit</span>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num-badge">01</div>
+            <h4>Pilih Aplikasi & Paket</h4>
+            <p>Klik produk atau paket bundling favoritmu, lalu tentukan durasi (Sharing, 1P1U, Invite, atau Private).</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num-badge step-num-sky">02</div>
+            <h4>Bayar Instan via QRIS</h4>
+            <p>Scan <strong>QR STASY STORE</strong> pakai GoPay, DANA, OVO, ShopeePay, atau m-Banking, lalu klik konfirmasi WA.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num-badge step-num-mint">03</div>
+            <h4>Akun Langsung Masuk</h4>
+            <p>Admin memproses order dalam 1–5 menit — detail akun muncul di menu <strong>Pesanan Saya</strong> & chat WhatsApp.</p>
+          </div>
+        </div>
+      </section>
+    `;
   }
 
   // =========================================================
@@ -251,7 +382,7 @@
         </div>
 
         <div class="hero-visual-stage">
-          <img src="assets/hero-3d-dark.jpg" alt="STASY STORE 3D Luxury Showcase" class="hero-art-bg" />
+          <img src="assets/hero-3d-dark.jpg?v=2" alt="STASY STORE 3D Luxury Showcase" class="hero-art-bg" />
           <div class="hero-art-overlay"></div>
           <div class="hero-float-stack">
             <span class="hero-float-label">⚡ Paling Dicari Hari Ini — Klik untuk Order</span>
@@ -304,6 +435,10 @@
         </div>
       </div>
 
+      ${renderFlashSaleSection()}
+
+      ${renderOrderStepsSection()}
+
       <section class="sub-section">
         <div class="sub-section-head">
           <h3>🔥 Paling Laris Minggu Ini</h3>
@@ -355,6 +490,9 @@
   function bindHomeEvents() {
     document.querySelectorAll("[data-product-id]").forEach((btn) => {
       btn.addEventListener("click", () => openProductModal(btn.getAttribute("data-product-id")));
+    });
+    document.querySelectorAll("[data-bundle-id]").forEach((btn) => {
+      btn.addEventListener("click", () => openBundleCheckout(btn.getAttribute("data-bundle-id")));
     });
     document.querySelectorAll("[data-review-page]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -575,6 +713,8 @@
         </div>
       </section>
 
+      ${renderFlashSaleSection()}
+
       <div class="section-header" style="margin-bottom:14px">
         <div>
           <h2 class="section-title">katalog produk</h2>
@@ -663,6 +803,9 @@
           <button class="btn-pill btn-outline" id="resetFilterBtn" style="margin-top:10px">Reset Filter</button>
         </div>`;
     bindProductCardClicks();
+    document.querySelectorAll("[data-bundle-id]").forEach((btn) => {
+      btn.addEventListener("click", () => openBundleCheckout(btn.getAttribute("data-bundle-id")));
+    });
     const resetBtn = document.getElementById("resetFilterBtn");
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
@@ -719,6 +862,9 @@
     });
 
     bindProductCardClicks();
+    document.querySelectorAll("[data-bundle-id]").forEach((btn) => {
+      btn.addEventListener("click", () => openBundleCheckout(btn.getAttribute("data-bundle-id")));
+    });
     const resetBtn = document.getElementById("resetFilterBtn");
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
