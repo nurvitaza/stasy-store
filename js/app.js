@@ -2,6 +2,7 @@
   const CFG = window.STORE_CONFIG;
   const PRODUCTS = window.STORE_PRODUCTS;
   const CATEGORIES = window.STORE_CATEGORIES;
+  const SB = window.StasyBackend;
 
   // =========================================================
   // State
@@ -16,19 +17,31 @@
     openTutorialId: "t1",
     leaderboardTab: "Harian",
     scheduleTab: "films",
-    cart: loadStorage("nova_store_cart", []),
-    orders: loadStorage("nova_store_orders", []),
-    notifications: loadStorage("nova_store_notifs", CFG.notifications),
+    cart: loadStorage("stasy_store_cart", []),
+    orders: loadStorage("stasy_store_orders", []),
+    cloudOrders: [],
+    notifications: loadStorage("stasy_store_notifs", CFG.notifications),
     modalProduct: null,
     selectedPkgId: null,
     modalQty: 1,
     modalNote: "",
     checkoutItems: [],
     checkoutTab: "qris", // 'qris' | 'wa'
-    buyerName: loadStorage("nova_store_buyer_name", ""),
-    buyerContact: loadStorage("nova_store_buyer_contact", ""),
+    buyerName: loadStorage("stasy_store_buyer_name", ""),
+    buyerContact: loadStorage("stasy_store_buyer_contact", ""),
     musicActive: false,
-    musicEmbedUrl: ""
+    musicEmbedUrl: "",
+    // Auth & Admin state
+    authUser: null,
+    authProfile: null,
+    isAdmin: false,
+    authModalTab: "login", // 'login' | 'register'
+    adminTab: "orders", // 'orders' | 'vault' | 'catalog'
+    adminOrderFilter: "all",
+    adminVaultFilter: "available",
+    adminOrders: [],
+    adminInventory: [],
+    adminLoading: false
   };
 
   // =========================================================
@@ -144,6 +157,7 @@
   // =========================================================
   function getHashRoute() {
     const h = window.location.hash || "#/3";
+    if (h === "#/admin") return "admin";
     const match = h.match(/^#\/([1-6])$/);
     return match ? match[1] : "3";
   }
@@ -159,6 +173,9 @@
     });
 
     renderCurrentView();
+    if (state.route === "admin" && state.isAdmin && SB.isConfigured()) {
+      loadAdminData();
+    }
     if (scrollTop) window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -188,6 +205,10 @@
       case "6":
         root.innerHTML = renderScheduleView();
         bindScheduleEvents();
+        break;
+      case "admin":
+        root.innerHTML = renderAdminView();
+        bindAdminEvents();
         break;
       default:
         root.innerHTML = renderCatalogView();
@@ -1227,6 +1248,15 @@
           .join("")}
       </div>
 
+      ${
+        SB.isConfigured() && !state.authUser
+          ? `<div class="auth-alert auth-alert-info" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <span><strong>Masuk / Daftar dulu</strong> biar pesanan & detail akun tersimpan otomatis di akun kamu.</span>
+              <button type="button" class="btn-mini" id="coLoginPromptBtn">Masuk</button>
+            </div>`
+          : ""
+      }
+
       <div class="form-stack" style="margin-bottom:14px">
         <div>
           <label class="field-label" for="coBuyerName">Nama Pembeli</label>
@@ -1288,13 +1318,18 @@
 
     container.querySelector("[data-close-modal]").addEventListener("click", closeAllModals);
 
+    const coLoginBtn = document.getElementById("coLoginPromptBtn");
+    if (coLoginBtn) {
+      coLoginBtn.addEventListener("click", () => openAuthModal("login"));
+    }
+
     document.getElementById("coBuyerName").addEventListener("input", (e) => {
       state.buyerName = e.target.value;
-      saveStorage("nova_store_buyer_name", state.buyerName);
+      saveStorage("stasy_store_buyer_name", state.buyerName);
     });
     document.getElementById("coBuyerContact").addEventListener("input", (e) => {
       state.buyerContact = e.target.value;
-      saveStorage("nova_store_buyer_contact", state.buyerContact);
+      saveStorage("stasy_store_buyer_contact", state.buyerContact);
     });
 
     container.querySelectorAll("[data-co-tab]").forEach((btn) => {
@@ -1316,9 +1351,9 @@
       });
     }
 
-    document.getElementById("confirmOrderBtn").addEventListener("click", () => {
-      const name = state.buyerName.trim() || "Pelanggan";
-      const contact = state.buyerContact.trim();
+    document.getElementById("confirmOrderBtn").addEventListener("click", async () => {
+      const name = state.buyerName.trim() || state.authProfile?.full_name || "Pelanggan";
+      const contact = state.buyerContact.trim() || state.authUser?.email || "";
       const methodLabel = isQris ? "QRIS Statis (Sudah / Siap Transfer)" : "WhatsApp Direct";
 
       const lines = [
@@ -1343,7 +1378,26 @@
 
       const waUrl = buildWhatsAppUrl(CFG.whatsappNumber, lines.join("\n"));
 
-      // Save to local orders history
+      // Save to Supabase cloud orders if logged in
+      if (SB.isConfigured() && state.authUser) {
+        try {
+          await SB.createOrder({
+            order_code: activeOrderId,
+            user_id: state.authUser.id,
+            buyer_name: name,
+            buyer_email: state.authUser.email || contact,
+            buyer_whatsapp: state.authProfile?.whatsapp || "",
+            payment_method: isQris ? "QRIS Statis" : "WhatsApp",
+            items,
+            total,
+            status: "pending"
+          });
+        } catch (err) {
+          console.warn("Cloud order save failed:", err.message);
+        }
+      }
+
+      // Also save to local orders history
       const orderRecord = {
         id: activeOrderId,
         createdAt: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
@@ -1354,11 +1408,11 @@
         waUrl
       };
       state.orders.unshift(orderRecord);
-      saveStorage("nova_store_orders", state.orders.slice(0, 30));
+      saveStorage("stasy_store_orders", state.orders.slice(0, 30));
 
       if (checkoutFromCart) {
         state.cart = [];
-        saveStorage("nova_store_cart", state.cart);
+        saveStorage("stasy_store_cart", state.cart);
         updateCartBadge();
       }
 
@@ -1369,44 +1423,104 @@
   }
 
   // =========================================================
-  // Orders History Modal
+  // Orders History Modal (Cloud + Local Fallback)
   // =========================================================
-  function openOrdersModal() {
-    renderOrdersModal();
+  function formatOrderStatus(st) {
+    const map = {
+      pending: { label: "Menunggu Konfirmasi", cls: "st-pending" },
+      processing: { label: "Sedang Diproses", cls: "st-processing" },
+      completed: { label: "Selesai", cls: "st-completed" },
+      cancelled: { label: "Dibatalkan", cls: "st-cancelled" }
+    };
+    return map[st] || { label: "Menunggu", cls: "st-pending" };
+  }
+
+  async function openOrdersModal() {
     showModal("ordersModal");
+    if (SB.isConfigured() && state.authUser) {
+      document.getElementById("ordersModalContent").innerHTML = `
+        <div class="modal-head">
+          <div><h2 class="modal-title">Pesanan Saya</h2><p class="modal-sub">Memuat pesanan akun kamu...</p></div>
+          <button class="close-btn" data-close-modal aria-label="Tutup">&times;</button>
+        </div>
+        <div class="empty-state" style="padding:26px 10px"><p>Mengambil data dari server...</p></div>`;
+      document.querySelector("#ordersModalContent [data-close-modal]").addEventListener("click", closeAllModals);
+      try {
+        state.cloudOrders = await SB.fetchMyOrders(state.authUser.id);
+      } catch (err) {
+        console.warn("fetchMyOrders:", err.message);
+      }
+    }
+    renderOrdersModal();
   }
 
   function renderOrdersModal() {
     const container = document.getElementById("ordersModalContent");
+    const isCloud = SB.isConfigured() && state.authUser;
+    const list = isCloud ? state.cloudOrders : state.orders;
+
     container.innerHTML = `
       <div class="modal-head">
         <div>
-          <h2 class="modal-title">Riwayat Pesanan</h2>
-          <p class="modal-sub">Tersimpan otomatis di perangkat ini</p>
+          <h2 class="modal-title">Pesanan Saya</h2>
+          <p class="modal-sub">${isCloud ? `Akun: ${escapeHtml(state.authUser.email)}` : "Tersimpan di perangkat ini"}</p>
         </div>
         <button class="close-btn" data-close-modal aria-label="Tutup">&times;</button>
       </div>
 
       ${
-        state.orders.length
+        !isCloud && SB.isConfigured()
+          ? `<div class="auth-alert auth-alert-info" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <span>Masuk ke akunmu untuk melihat status pesanan & detail akun kiriman admin.</span>
+              <button type="button" class="btn-mini" id="ordersLoginBtn">Masuk</button>
+            </div>`
+          : ""
+      }
+
+      ${
+        list.length
           ? `<div class="cart-list">
-              ${state.orders
-                .map(
-                  (ord) => `
-                  <div class="review-card" style="padding:12px">
+              ${list
+                .map((ord, idx) => {
+                  const orderCode = ord.order_code || ord.id;
+                  const created = ord.created_at
+                    ? new Date(ord.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })
+                    : ord.createdAt;
+                  const method = ord.payment_method || ord.method || "QRIS Statis";
+                  const st = formatOrderStatus(ord.status || "pending");
+                  const items = Array.isArray(ord.items) ? ord.items : [];
+                  return `
+                  <div class="review-card" style="padding:13px">
                     <div class="review-top" style="margin-bottom:6px">
                       <div>
-                        <strong style="font-size:0.88rem">${escapeHtml(ord.id)}</strong>
-                        <div style="font-size:0.74rem;color:var(--text-muted)">${escapeHtml(ord.createdAt)} · ${escapeHtml(ord.method)}</div>
+                        <strong style="font-size:0.88rem">${escapeHtml(orderCode)}</strong>
+                        <span class="order-status-pill ${st.cls}" style="margin-left:6px">${escapeHtml(st.label)}</span>
+                        <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px">${escapeHtml(created)} · ${escapeHtml(method)}</div>
                       </div>
                       <strong style="color:var(--sky);font-family:var(--font-display)">${formatIDR(ord.total)}</strong>
                     </div>
-                    <div style="font-size:0.79rem;color:var(--text-muted);margin-bottom:8px">
-                      ${ord.items.map((i) => `${escapeHtml(i.productName)} (${escapeHtml(i.pkgLabel)}) ×${i.qty}`).join(", ")}
+                    <div style="font-size:0.79rem;color:var(--text-muted)">
+                      ${items.map((i) => `${escapeHtml(i.productName)} (${escapeHtml(i.pkgLabel)}) ×${i.qty}`).join(", ")}
                     </div>
-                    <a href="${escapeHtml(ord.waUrl)}" target="_blank" rel="noopener" class="text-btn">Buka ulang chat WhatsApp →</a>
-                  </div>`
-                )
+                    ${
+                      ord.delivered_account
+                        ? `<div class="delivered-vault-box">
+                            <div class="delivered-vault-head">
+                              <span>✅ DETAIL AKUN PREMIUM KAMU</span>
+                              <button type="button" class="btn-mini" style="background:#22c55e" data-copy-delivered="${idx}">Salin Akun</button>
+                            </div>
+                            <pre class="delivered-vault-pre">${escapeHtml(ord.delivered_account)}</pre>
+                            ${ord.admin_note ? `<div style="margin-top:6px;font-size:0.74rem;color:#cbd5e1">Catatan admin: ${escapeHtml(ord.admin_note)}</div>` : ""}
+                          </div>`
+                        : ""
+                    }
+                    ${
+                      ord.waUrl
+                        ? `<div style="margin-top:8px"><a href="${escapeHtml(ord.waUrl)}" target="_blank" rel="noopener" class="text-btn">Buka ulang chat WhatsApp →</a></div>`
+                        : ""
+                    }
+                  </div>`;
+                })
                 .join("")}
             </div>`
           : `<div class="empty-state" style="padding:26px 10px">
@@ -1415,7 +1529,699 @@
             </div>`
       }
     `;
+
     container.querySelector("[data-close-modal]").addEventListener("click", closeAllModals);
+    const loginBtn = document.getElementById("ordersLoginBtn");
+    if (loginBtn) loginBtn.addEventListener("click", () => openAuthModal("login"));
+
+    container.querySelectorAll("[data-copy-delivered]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const idx = Number(btn.getAttribute("data-copy-delivered"));
+        const text = list[idx]?.delivered_account || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("Detail akun berhasil disalin!");
+        } catch {
+          showToast("Silakan blok & salin manual detail akun di kotak hitam.");
+        }
+      });
+    });
+  }
+
+  // =========================================================
+  // Customer & Admin Authentication Modal
+  // =========================================================
+  function openAuthModal(tab = "login") {
+    state.authModalTab = tab;
+    renderAuthModal();
+    showModal("authModal");
+  }
+
+  function renderAuthModal(errorMsg = "") {
+    const isLogin = state.authModalTab === "login";
+    const configured = SB.isConfigured();
+    const container = document.getElementById("authModalContent");
+
+    container.innerHTML = `
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title">${isLogin ? "Masuk ke Akun" : "Daftar Akun Baru"}</h2>
+          <p class="modal-sub">${isLogin ? `Masuk sebagai pembeli atau admin ${escapeHtml(CFG.storeName)}` : "Buat akun gratis untuk melacak pesanan & terima detail akun langsung di web"}</p>
+        </div>
+        <button class="close-btn" data-close-modal aria-label="Tutup">&times;</button>
+      </div>
+
+      ${
+        !configured
+          ? `<div class="auth-alert auth-alert-info">
+              <strong>Info Setup:</strong> Sistem akun (Supabase) sedang disiapkan. Isi <code>supabaseUrl</code> & <code>supabaseAnonKey</code> di <code>js/config-data.js</code> agar tombol Masuk/Daftar aktif.
+            </div>`
+          : ""
+      }
+
+      ${errorMsg ? `<div class="auth-alert auth-alert-error">${escapeHtml(errorMsg)}</div>` : ""}
+
+      <div class="tab-pills" style="margin-bottom:14px">
+        <button type="button" class="tab-pill ${isLogin ? "active" : ""}" data-auth-tab="login">Masuk</button>
+        <button type="button" class="tab-pill ${!isLogin ? "active" : ""}" data-auth-tab="register">Daftar Baru</button>
+      </div>
+
+      <form class="form-stack" id="authForm">
+        ${
+          !isLogin
+            ? `<div>
+                <label class="field-label" for="authName">Nama Lengkap</label>
+                <input class="input-control" id="authName" required placeholder="Contoh: Nadia Rahma" />
+              </div>
+              <div>
+                <label class="field-label" for="authWa">Nomor WhatsApp</label>
+                <input class="input-control" id="authWa" required placeholder="Contoh: 0851xxxx" />
+              </div>`
+            : ""
+        }
+        <div>
+          <label class="field-label" for="authEmail">Email</label>
+          <input class="input-control" id="authEmail" type="email" required placeholder="nama@gmail.com" />
+        </div>
+        <div>
+          <label class="field-label" for="authPassword">Password</label>
+          <input class="input-control" id="authPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" />
+        </div>
+        <button type="submit" class="btn-pill btn-primary-orange" id="authSubmitBtn" style="width:100%;margin-top:4px" ${!configured ? "disabled" : ""}>
+          ${isLogin ? "Masuk Sekarang" : "Buat Akun"}
+        </button>
+      </form>
+    `;
+
+    container.querySelector("[data-close-modal]").addEventListener("click", closeAllModals);
+    container.querySelectorAll("[data-auth-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.authModalTab = btn.getAttribute("data-auth-tab");
+        renderAuthModal();
+      });
+    });
+
+    const form = document.getElementById("authForm");
+    if (form && configured) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("authSubmitBtn");
+        btn.disabled = true;
+        btn.textContent = "Memproses...";
+        try {
+          const email = document.getElementById("authEmail").value;
+          const password = document.getElementById("authPassword").value;
+          if (isLogin) {
+            await SB.signIn({ email, password });
+            await refreshAuthSession();
+            closeAllModals();
+            showToast(state.isAdmin ? "Selamat datang, Admin!" : "Berhasil masuk!");
+            if (state.isAdmin) window.location.hash = "#/admin";
+          } else {
+            const fullName = document.getElementById("authName").value;
+            const whatsapp = document.getElementById("authWa").value;
+            const res = await SB.signUp({ email, password, fullName, whatsapp });
+            await refreshAuthSession();
+            closeAllModals();
+            if (res.session) {
+              showToast(state.isAdmin ? "Akun Admin aktif!" : "Pendaftaran berhasil & otomatis masuk!");
+              if (state.isAdmin) window.location.hash = "#/admin";
+            } else {
+              showToast("Pendaftaran berhasil! Cek email untuk konfirmasi lalu Masuk.");
+            }
+          }
+        } catch (err) {
+          renderAuthModal(err.message || "Gagal memproses autentikasi.");
+        }
+      });
+    }
+  }
+
+  function renderAuthHeaderUI() {
+    const slot = document.getElementById("authHeaderSlot");
+    const drawerSlot = document.getElementById("drawerAuthSlot");
+    const drawerAdminLink = document.getElementById("drawerAdminLink");
+
+    if (drawerAdminLink) {
+      drawerAdminLink.classList.toggle("hidden", !state.isAdmin);
+    }
+
+    if (state.authUser) {
+      const displayName = state.authProfile?.full_name || state.authUser.email?.split("@")[0] || "Akun";
+      slot.innerHTML = `
+        ${state.isAdmin ? `<a href="#/admin" class="btn-pill btn-admin-badge">Admin</a>` : ""}
+        <button type="button" class="user-chip desktop-only" id="userChipBtn" title="${escapeHtml(state.authUser.email)}">
+          <span>${escapeHtml(displayName)}</span>
+        </button>
+        <button type="button" class="btn-pill btn-outline" id="logoutHeaderBtn">Keluar</button>
+      `;
+      drawerSlot.innerHTML = `
+        <div style="font-size:0.78rem;color:var(--text-muted);padding:4px 2px">Masuk sebagai <strong>${escapeHtml(state.authUser.email)}</strong></div>
+        <button class="btn-soft-full" id="drawerLogoutBtn" style="color:var(--rose-text)">Keluar Akun</button>
+      `;
+
+      const chipBtn = document.getElementById("userChipBtn");
+      if (chipBtn) chipBtn.addEventListener("click", openOrdersModal);
+      document.getElementById("logoutHeaderBtn").addEventListener("click", handleLogout);
+      document.getElementById("drawerLogoutBtn").addEventListener("click", () => {
+        closeAllModals();
+        handleLogout();
+      });
+    } else {
+      slot.innerHTML = `
+        <button class="btn-pill btn-outline" id="loginHeaderBtn" type="button">Masuk</button>
+        <button class="btn-pill btn-primary-sky" id="registerHeaderBtn" type="button">Daftar</button>
+      `;
+      drawerSlot.innerHTML = `
+        <button class="btn-pill btn-outline" id="drawerLoginBtn" style="width:100%">Masuk</button>
+        <button class="btn-pill btn-primary-sky" id="drawerRegisterBtn" style="width:100%">Daftar Akun Baru</button>
+      `;
+
+      document.getElementById("loginHeaderBtn").addEventListener("click", () => openAuthModal("login"));
+      document.getElementById("registerHeaderBtn").addEventListener("click", () => openAuthModal("register"));
+      document.getElementById("drawerLoginBtn").addEventListener("click", () => openAuthModal("login"));
+      document.getElementById("drawerRegisterBtn").addEventListener("click", () => openAuthModal("register"));
+    }
+  }
+
+  async function handleLogout() {
+    await SB.signOut();
+    state.authUser = null;
+    state.authProfile = null;
+    state.isAdmin = false;
+    state.cloudOrders = [];
+    renderAuthHeaderUI();
+    if (state.route === "admin") window.location.hash = "#/3";
+    showToast("Kamu telah keluar dari akun.");
+  }
+
+  async function refreshAuthSession() {
+    const sess = await SB.getSessionProfile();
+    state.authUser = sess.user;
+    state.authProfile = sess.profile;
+    state.isAdmin = sess.isAdmin;
+    if (state.authProfile?.full_name && !state.buyerName) {
+      state.buyerName = state.authProfile.full_name;
+    }
+    if (state.authUser?.email && !state.buyerContact) {
+      state.buyerContact = state.authUser.email;
+    }
+    renderAuthHeaderUI();
+  }
+
+  async function syncCatalogOverridesFromCloud() {
+    if (!SB.isConfigured()) return;
+    const overrides = await SB.fetchCatalogOverrides();
+    if (!overrides.length) return;
+    const byPkgId = new Map(overrides.map((o) => [o.pkg_id, o]));
+    PRODUCTS.forEach((prod) => {
+      prod.packages.forEach((pkg) => {
+        const ov = byPkgId.get(pkg.id);
+        if (ov) {
+          pkg.price = Number(ov.price);
+          pkg.stock = ov.is_active === false ? 0 : Number(ov.stock);
+        }
+      });
+    });
+    if (state.route === "3" || state.route === "1") {
+      renderCurrentView();
+    }
+  }
+
+  // =========================================================
+  // View Admin: Dashboard Khusus Admin (#/admin)
+  // =========================================================
+  async function loadAdminData() {
+    state.adminLoading = true;
+    renderCurrentView();
+    try {
+      const [orders, inventory] = await Promise.all([SB.fetchAllOrders(), SB.fetchInventory()]);
+      state.adminOrders = orders;
+      state.adminInventory = inventory;
+    } catch (err) {
+      showToast("Gagal memuat data admin: " + err.message);
+    } finally {
+      state.adminLoading = false;
+      if (state.route === "admin") renderCurrentView();
+    }
+  }
+
+  function renderAdminView() {
+    if (!SB.isConfigured()) {
+      return `
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">dashboard admin</h1>
+            <p class="section-subtitle">Hubungkan proyek Supabase untuk mengaktifkan Dashboard Admin, Gudang Stok Akun, dan Login Pembeli.</p>
+          </div>
+        </div>
+        <div class="panel-card">
+          <h3>Langkah Aktivasi (1 Menit)</h3>
+          <ol class="rules-list">
+            <li>Jalankan file SQL <code>supabase/schema.sql</code> di Supabase → <strong>SQL Editor</strong>.</li>
+            <li>Salin <strong>Project URL</strong> & <strong>anon/publishable key</strong> dari Supabase → <strong>Settings → API</strong>.</li>
+            <li>Isi ke <code>supabaseUrl</code> & <code>supabaseAnonKey</code> di <code>js/config-data.js</code> lalu commit ke GitHub.</li>
+            <li>Daftar / Masuk menggunakan email admin <strong>${escapeHtml(CFG.adminEmail)}</strong>.</li>
+          </ol>
+        </div>
+      `;
+    }
+
+    if (!state.authUser || !state.isAdmin) {
+      return `
+        <div class="empty-state" style="padding:48px 16px">
+          <h3>🔒 Akses Khusus Admin ${escapeHtml(CFG.storeName)}</h3>
+          <p>Silakan masuk menggunakan akun admin (<strong>${escapeHtml(CFG.adminEmail)}</strong>) untuk mengelola pesanan, gudang stok akun, dan harga produk.</p>
+          <button type="button" class="btn-pill btn-primary-orange" id="adminLoginGateBtn" style="margin-top:12px">Masuk sebagai Admin</button>
+        </div>
+      `;
+    }
+
+    const totalOrders = state.adminOrders.length;
+    const pendingOrders = state.adminOrders.filter((o) => o.status === "pending" || o.status === "processing").length;
+    const totalRevenue = state.adminOrders
+      .filter((o) => o.status === "completed")
+      .reduce((sum, o) => sum + Number(o.total || 0), 0);
+    const availableVault = state.adminInventory.filter((v) => v.status === "available").length;
+
+    return `
+      <div class="section-header">
+        <div>
+          <h1 class="section-title">dashboard admin</h1>
+          <p class="section-subtitle">Kelola pesanan masuk, gudang stok akun premium, dan harga katalog secara real-time.</p>
+        </div>
+        <button type="button" class="btn-pill btn-outline" id="adminRefreshBtn">↻ Muat Ulang</button>
+      </div>
+
+      <div class="admin-kpi-grid">
+        <div class="admin-kpi-card">
+          <div class="admin-kpi-label">Perlu Diproses</div>
+          <div class="admin-kpi-value" style="color:var(--accent)">${pendingOrders}</div>
+        </div>
+        <div class="admin-kpi-card">
+          <div class="admin-kpi-label">Total Pesanan</div>
+          <div class="admin-kpi-value">${totalOrders}</div>
+        </div>
+        <div class="admin-kpi-card">
+          <div class="admin-kpi-label">Omzet Selesai</div>
+          <div class="admin-kpi-value" style="color:var(--sky)">${formatIDR(totalRevenue)}</div>
+        </div>
+        <div class="admin-kpi-card">
+          <div class="admin-kpi-label">Akun di Gudang</div>
+          <div class="admin-kpi-value" style="color:var(--mint-text)">${availableVault}</div>
+        </div>
+      </div>
+
+      <div class="tab-pills">
+        <button class="tab-pill ${state.adminTab === "orders" ? "active" : ""}" data-admin-tab="orders">Pesanan Masuk (${totalOrders})</button>
+        <button class="tab-pill ${state.adminTab === "vault" ? "active" : ""}" data-admin-tab="vault">Gudang Akun (${availableVault})</button>
+        <button class="tab-pill ${state.adminTab === "catalog" ? "active" : ""}" data-admin-tab="catalog">Produk & Harga</button>
+      </div>
+
+      ${state.adminLoading ? `<div class="empty-state"><p>Memuat data dari Supabase...</p></div>` : ""}
+      ${!state.adminLoading && state.adminTab === "orders" ? renderAdminOrdersTab() : ""}
+      ${!state.adminLoading && state.adminTab === "vault" ? renderAdminVaultTab() : ""}
+      ${!state.adminLoading && state.adminTab === "catalog" ? renderAdminCatalogTab() : ""}
+    `;
+  }
+
+  function renderAdminOrdersTab() {
+    const filtered = state.adminOrders.filter(
+      (o) => state.adminOrderFilter === "all" || o.status === state.adminOrderFilter
+    );
+    const availableAccounts = state.adminInventory.filter((v) => v.status === "available");
+
+    return `
+      <div class="admin-toolbar">
+        <div class="category-pills">
+          ${[
+            ["all", "Semua"],
+            ["pending", "Menunggu"],
+            ["processing", "Diproses"],
+            ["completed", "Selesai"],
+            ["cancelled", "Dibatalkan"]
+          ]
+            .map(
+              ([val, label]) =>
+                `<button class="cat-pill ${state.adminOrderFilter === val ? "active" : ""}" data-ao-filter="${val}">${label}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
+
+      ${
+        filtered.length
+          ? `<div class="vault-list">
+              ${filtered
+                .map((ord) => {
+                  const st = formatOrderStatus(ord.status);
+                  const items = Array.isArray(ord.items) ? ord.items : [];
+                  const created = new Date(ord.created_at).toLocaleString("id-ID", {
+                    dateStyle: "medium",
+                    timeStyle: "short"
+                  });
+                  const waReplyUrl = ord.buyer_whatsapp
+                    ? buildWhatsAppUrl(
+                        ord.buyer_whatsapp.replace(/^0/, "62"),
+                        `Halo Kak ${ord.buyer_name}, pesanan *${ord.order_code}* di ${CFG.storeName} sudah selesai!\n\nDetail akun:\n${ord.delivered_account || "(cek di halaman Pesanan Saya di https://stasy.my.id)"}\n\nTerima kasih sudah order!`
+                      )
+                    : "";
+
+                  return `
+                    <article class="admin-order-card">
+                      <div class="admin-order-top">
+                        <div>
+                          <strong>${escapeHtml(ord.order_code)}</strong>
+                          <span class="order-status-pill ${st.cls}" style="margin-left:6px">${escapeHtml(st.label)}</span>
+                          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px">
+                            ${escapeHtml(ord.buyer_name)} · ${escapeHtml(ord.buyer_email || "-")} ${ord.buyer_whatsapp ? `· WA: ${escapeHtml(ord.buyer_whatsapp)}` : ""}
+                          </div>
+                          <div style="font-size:0.74rem;color:var(--text-soft)">${escapeHtml(created)} · ${escapeHtml(ord.payment_method)}</div>
+                        </div>
+                        <strong style="font-family:var(--font-display);font-size:1.05rem;color:var(--sky)">${formatIDR(ord.total)}</strong>
+                      </div>
+
+                      <div style="font-size:0.83rem;background:var(--surface-soft);padding:9px 11px;border-radius:10px">
+                        ${items
+                          .map(
+                            (it) =>
+                              `<div>• <strong>${escapeHtml(it.productName)}</strong> (${escapeHtml(it.pkgLabel)}) × ${it.qty}${it.note ? ` — <em>${escapeHtml(it.note)}</em>` : ""}</div>`
+                          )
+                          .join("")}
+                      </div>
+
+                      <div class="admin-order-actions">
+                        <div class="admin-inline-row">
+                          <select class="input-control" style="width:auto;min-width:155px" data-order-status="${ord.id}">
+                            <option value="pending" ${ord.status === "pending" ? "selected" : ""}>Menunggu</option>
+                            <option value="processing" ${ord.status === "processing" ? "selected" : ""}>Sedang Diproses</option>
+                            <option value="completed" ${ord.status === "completed" ? "selected" : ""}>Selesai</option>
+                            <option value="cancelled" ${ord.status === "cancelled" ? "selected" : ""}>Dibatalkan</option>
+                          </select>
+
+                          <select class="input-control" style="flex:1;min-width:200px" data-order-vault-pick="${ord.id}">
+                            <option value="">— Pilih akun dari Gudang Stok (${availableAccounts.length} tersedia) —</option>
+                            ${availableAccounts
+                              .map(
+                                (v) =>
+                                  `<option value="${v.id}">[${escapeHtml(v.product_name)} · ${escapeHtml(v.pkg_label)}] ${escapeHtml(v.credentials.slice(0, 48))}</option>`
+                              )
+                              .join("")}
+                          </select>
+                        </div>
+
+                        <textarea class="input-control" rows="2" data-order-delivered="${ord.id}" placeholder="Detail akun yang dikirim ke pembeli (email, password, profil/PIN, atau link invite)...">${escapeHtml(ord.delivered_account || "")}</textarea>
+
+                        <div class="admin-inline-row">
+                          <input class="input-control" style="flex:1" data-order-note="${ord.id}" value="${escapeHtml(ord.admin_note || "")}" placeholder="Catatan tambahan untuk pembeli (opsional)..." />
+                          <button type="button" class="btn-pill btn-primary-orange" style="height:38px" data-order-save="${ord.id}">Simpan & Kirim</button>
+                          ${waReplyUrl ? `<a href="${waReplyUrl}" target="_blank" rel="noopener" class="btn-pill btn-whatsapp" style="height:38px">Kirim WA</a>` : ""}
+                        </div>
+                      </div>
+                    </article>`;
+                })
+                .join("")}
+            </div>`
+          : `<div class="empty-state"><h3>Belum ada pesanan di filter ini</h3><p>Order dari pembeli yang login akan otomatis masuk ke sini.</p></div>`
+      }
+    `;
+  }
+
+  function renderAdminVaultTab() {
+    const filtered = state.adminInventory.filter(
+      (v) => state.adminVaultFilter === "all" || v.status === state.adminVaultFilter
+    );
+    const firstProd = PRODUCTS[0];
+
+    return `
+      <div class="panel-card" style="margin-bottom:16px">
+        <h3>+ Tambah Stok Akun ke Gudang (Terkunci Khusus Admin)</h3>
+        <form class="form-stack" id="vaultAddForm">
+          <div class="admin-inline-row">
+            <div style="flex:1;min-width:180px">
+              <label class="field-label" for="vaultProductSelect">Aplikasi / Produk</label>
+              <select class="input-control" id="vaultProductSelect">
+                ${PRODUCTS.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("")}
+              </select>
+            </div>
+            <div style="flex:1;min-width:180px">
+              <label class="field-label" for="vaultPkgSelect">Paket / Durasi</label>
+              <select class="input-control" id="vaultPkgSelect">
+                ${firstProd.packages.map((pkg) => `<option value="${escapeHtml(pkg.id)}">${escapeHtml(pkg.label)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="vaultCredsInput">Detail Akun (bisa banyak sekaligus: pisahkan tiap akun dengan baris kosong atau 1 baris = 1 akun)</label>
+            <textarea class="input-control" id="vaultCredsInput" rows="3" required placeholder="Contoh:&#10;Email: netflix01@mail.com | Pass: Stasy123 | Profil 2 PIN 4545&#10;Email: netflix02@mail.com | Pass: Stasy456 | Profil 3 PIN 1212"></textarea>
+          </div>
+
+          <div class="admin-inline-row">
+            <input class="input-control" id="vaultNotesInput" style="flex:1" placeholder="Catatan internal admin (misal: Exp 8 Jan 2027 / Supplier A)" />
+            <button type="submit" class="btn-pill btn-primary-orange">Simpan ke Gudang</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="admin-toolbar">
+        <div class="category-pills">
+          <button class="cat-pill ${state.adminVaultFilter === "available" ? "active" : ""}" data-av-filter="available">Tersedia</button>
+          <button class="cat-pill ${state.adminVaultFilter === "delivered" ? "active" : ""}" data-av-filter="delivered">Sudah Dikirim</button>
+          <button class="cat-pill ${state.adminVaultFilter === "all" ? "active" : ""}" data-av-filter="all">Semua</button>
+        </div>
+      </div>
+
+      ${
+        filtered.length
+          ? `<div class="vault-list">
+              ${filtered
+                .map(
+                  (v) => `
+                  <div class="vault-item">
+                    <div class="admin-order-top">
+                      <div>
+                        <strong>${escapeHtml(v.product_name)}</strong> · <span style="color:var(--sky);font-weight:700">${escapeHtml(v.pkg_label)}</span>
+                        <span class="order-status-pill ${v.status === "available" ? "st-completed" : "st-processing"}" style="margin-left:6px">
+                          ${v.status === "available" ? "Tersedia" : "Sudah Dikirim"}
+                        </span>
+                        ${v.notes ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px">Catatan: ${escapeHtml(v.notes)}</div>` : ""}
+                      </div>
+                      <div class="admin-inline-row">
+                        <button type="button" class="btn-mini" data-vault-copy="${v.id}">Salin</button>
+                        <button type="button" class="btn-mini" style="background:var(--rose-text)" data-vault-del="${v.id}">Hapus</button>
+                      </div>
+                    </div>
+                    <div class="vault-cred-line">${escapeHtml(v.credentials)}</div>
+                  </div>`
+                )
+                .join("")}
+            </div>`
+          : `<div class="empty-state"><h3>Gudang stok masih kosong</h3><p>Tambahkan stok akun premium kamu lewat form di atas — aman & hanya bisa dilihat oleh kamu sebagai admin.</p></div>`
+      }
+    `;
+  }
+
+  function renderAdminCatalogTab() {
+    return `
+      <p style="font-size:0.84rem;color:var(--text-muted);margin:0 0 12px">
+        Ubah harga atau stok (isi <code>0</code> untuk status <strong>Habis</strong>) lalu klik <strong>Simpan</strong> — langsung live untuk semua pengunjung di <strong>https://stasy.my.id</strong>!
+      </p>
+      ${PRODUCTS.map(
+        (p) => `
+        <div class="catalog-admin-group">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            <img src="${escapeHtml(getAppLogoPath(p.id))}" alt="${escapeHtml(p.name)}" style="width:28px;height:28px;border-radius:7px;object-fit:cover" />
+            <strong>${escapeHtml(p.name)}</strong>
+            <span class="variant-chip">${escapeHtml(p.category)}</span>
+          </div>
+          ${p.packages
+            .map(
+              (pkg) => `
+              <div class="catalog-admin-pkg-row">
+                <div style="font-size:0.82rem;font-weight:600">${escapeHtml(pkg.label)}</div>
+                <input type="number" class="input-control" style="padding:7px 9px" data-cat-price="${pkg.id}" value="${pkg.price}" min="0" step="500" aria-label="Harga ${escapeHtml(pkg.label)}" />
+                <input type="number" class="input-control" style="padding:7px 9px" data-cat-stock="${pkg.id}" value="${pkg.stock}" min="0" aria-label="Stok ${escapeHtml(pkg.label)}" />
+                <button type="button" class="btn-mini" data-cat-save="${pkg.id}" data-cat-prod="${p.id}">Simpan</button>
+              </div>`
+            )
+            .join("")}
+        </div>`
+      ).join("")}
+    `;
+  }
+
+  function bindAdminEvents() {
+    const gateBtn = document.getElementById("adminLoginGateBtn");
+    if (gateBtn) gateBtn.addEventListener("click", () => openAuthModal("login"));
+
+    const refreshBtn = document.getElementById("adminRefreshBtn");
+    if (refreshBtn) refreshBtn.addEventListener("click", loadAdminData);
+
+    document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.adminTab = btn.getAttribute("data-admin-tab");
+        renderCurrentView();
+      });
+    });
+
+    document.querySelectorAll("[data-ao-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.adminOrderFilter = btn.getAttribute("data-ao-filter");
+        renderCurrentView();
+      });
+    });
+
+    document.querySelectorAll("[data-av-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.adminVaultFilter = btn.getAttribute("data-av-filter");
+        renderCurrentView();
+      });
+    });
+
+    // Picking an account from vault auto-fills the delivered textarea & sets status to completed
+    document.querySelectorAll("[data-order-vault-pick]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const orderId = sel.getAttribute("data-order-vault-pick");
+        const invId = sel.value;
+        if (!invId) return;
+        const found = state.adminInventory.find((v) => v.id === invId);
+        if (!found) return;
+        const ta = document.querySelector(`[data-order-delivered="${orderId}"]`);
+        const stSel = document.querySelector(`[data-order-status="${orderId}"]`);
+        if (ta) ta.value = found.credentials;
+        if (stSel) stSel.value = "completed";
+      });
+    });
+
+    // Save order update (+ mark picked vault item delivered)
+    document.querySelectorAll("[data-order-save]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const orderId = btn.getAttribute("data-order-save");
+        const status = document.querySelector(`[data-order-status="${orderId}"]`)?.value || "pending";
+        const delivered_account = document.querySelector(`[data-order-delivered="${orderId}"]`)?.value.trim() || "";
+        const admin_note = document.querySelector(`[data-order-note="${orderId}"]`)?.value.trim() || "";
+        const pickedVaultId = document.querySelector(`[data-order-vault-pick="${orderId}"]`)?.value || "";
+
+        btn.disabled = true;
+        btn.textContent = "Menyimpan...";
+        try {
+          await SB.updateOrder(orderId, { status, delivered_account, admin_note });
+          if (pickedVaultId) {
+            await SB.markInventoryDelivered(pickedVaultId, orderId);
+          }
+          showToast("Pesanan berhasil diperbarui!");
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal menyimpan: " + err.message);
+          btn.disabled = false;
+          btn.textContent = "Simpan & Kirim";
+        }
+      });
+    });
+
+    // Vault add form
+    const prodSelect = document.getElementById("vaultProductSelect");
+    const pkgSelect = document.getElementById("vaultPkgSelect");
+    if (prodSelect && pkgSelect) {
+      prodSelect.addEventListener("change", () => {
+        const p = PRODUCTS.find((x) => x.id === prodSelect.value);
+        if (!p) return;
+        pkgSelect.innerHTML = p.packages
+          .map((pkg) => `<option value="${escapeHtml(pkg.id)}">${escapeHtml(pkg.label)}</option>`)
+          .join("");
+      });
+    }
+
+    const vaultForm = document.getElementById("vaultAddForm");
+    if (vaultForm) {
+      vaultForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const prod = PRODUCTS.find((x) => x.id === prodSelect.value);
+        const pkg = prod?.packages.find((x) => x.id === pkgSelect.value);
+        const rawText = document.getElementById("vaultCredsInput").value.trim();
+        const notes = document.getElementById("vaultNotesInput").value.trim();
+        if (!prod || !pkg || !rawText) return;
+
+        // Support bulk lines: each non-empty line becomes 1 account item
+        const entries = rawText
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+
+        const rows = entries.map((cred) => ({
+          product_id: prod.id,
+          product_name: prod.name,
+          pkg_id: pkg.id,
+          pkg_label: pkg.label,
+          credentials: cred,
+          notes,
+          status: "available"
+        }));
+
+        try {
+          await SB.addInventoryItems(rows);
+          showToast(`${rows.length} akun berhasil disimpan ke Gudang!`);
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal simpan ke Gudang: " + err.message);
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-vault-copy]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-vault-copy");
+        const item = state.adminInventory.find((v) => v.id === id);
+        if (!item) return;
+        try {
+          await navigator.clipboard.writeText(item.credentials);
+          showToast("Detail akun disalin!");
+        } catch {
+          showToast("Gagal menyalin otomatis.");
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-vault-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-vault-del");
+        try {
+          await SB.deleteInventoryItem(id);
+          showToast("Item dihapus dari Gudang.");
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal hapus: " + err.message);
+        }
+      });
+    });
+
+    // Live Catalog Price & Stock Save
+    document.querySelectorAll("[data-cat-save]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const pkgId = btn.getAttribute("data-cat-save");
+        const productId = btn.getAttribute("data-cat-prod");
+        const price = Number(document.querySelector(`[data-cat-price="${pkgId}"]`)?.value || 0);
+        const stock = Number(document.querySelector(`[data-cat-stock="${pkgId}"]`)?.value || 0);
+        btn.disabled = true;
+        btn.textContent = "...";
+        try {
+          await SB.upsertCatalogOverride({ pkgId, productId, price, stock, isActive: stock > 0 });
+          const prod = PRODUCTS.find((p) => p.id === productId);
+          const pkg = prod?.packages.find((x) => x.id === pkgId);
+          if (pkg) {
+            pkg.price = price;
+            pkg.stock = stock;
+          }
+          showToast(`Harga & stok disimpan live!`);
+        } catch (err) {
+          showToast("Gagal simpan katalog: " + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Simpan";
+        }
+      });
+    });
   }
 
   // =========================================================
@@ -1497,7 +2303,7 @@
   }
 
   function closeAllModals(unlockScroll = true) {
-    ["productModal", "cartModal", "checkoutModal", "ordersModal", "menuDrawer"].forEach((id) => {
+    ["productModal", "cartModal", "checkoutModal", "ordersModal", "authModal", "menuDrawer"].forEach((id) => {
       document.getElementById(id).classList.add("hidden");
     });
     document.getElementById("modalBackdrop").classList.add("hidden");
@@ -1603,5 +2409,24 @@
 
   // Boot
   initShell();
+  renderAuthHeaderUI();
   syncRoute(false);
+
+  (async function bootBackend() {
+    if (!SB.isConfigured()) return;
+    await Promise.all([refreshAuthSession(), syncCatalogOverridesFromCloud()]);
+    if (state.route === "admin" && state.isAdmin) {
+      loadAdminData();
+    }
+    const client = SB.getClient();
+    if (client) {
+      client.auth.onAuthStateChange(async () => {
+        await refreshAuthSession();
+        if (state.route === "admin") {
+          renderCurrentView();
+          if (state.isAdmin) loadAdminData();
+        }
+      });
+    }
+  })();
 })();

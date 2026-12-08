@@ -12,6 +12,10 @@ window.STORE_CONFIG = {
   qrisImageUrl: "assets/qris.jpg", // Gambar QRIS asli GoPay Merchant
   qrisMerchantName: "QR STASY STORE",
   qrisNmid: "ID1024310559504",
+  // Konfigurasi Supabase (Gratis Rp0) — isi Project URL & Anon/Publishable Key dari Supabase Settings -> API
+  supabaseUrl: "https://ljkhhfzpezkcijihznmy.supabase.co",
+  supabaseAnonKey: "sb_publishable_29vq-WBlyJ0hhHOYHInGrw_fyNnIHgL",
+  adminEmail: "nvtzaaa05435@gmail.com",
   defaultMusicEmbed: "https://open.spotify.com/embed/playlist/37i9dQZF1DX4WYpdgoIcn6?utm_source=generator&theme=0",
   marqueeItems: [
     "Best seller: Netflix 4K, CapCut Pro, ChatGPT Plus & Claude AI",

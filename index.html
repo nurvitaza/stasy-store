@@ -62,7 +62,10 @@
         </button>
 
         <button class="btn-pill btn-outline desktop-only" id="ordersHeaderBtn">Pesanan</button>
-        <a href="#/3" class="btn-pill btn-primary-sky" id="quickCatalogBtn">Belanja</a>
+        <div class="auth-header-slot" id="authHeaderSlot">
+          <button class="btn-pill btn-outline" id="loginHeaderBtn" type="button">Masuk</button>
+          <button class="btn-pill btn-primary-sky" id="registerHeaderBtn" type="button">Daftar</button>
+        </div>
       </div>
     </div>
   </header>
@@ -221,6 +224,11 @@
     <div class="modal-sheet" id="ordersModalContent"></div>
   </div>
 
+  <!-- Auth Modal (Masuk / Daftar) -->
+  <div class="modal hidden" id="authModal" role="dialog" aria-modal="true" aria-label="Masuk atau daftar akun">
+    <div class="modal-sheet" id="authModalContent"></div>
+  </div>
+
   <!-- Mobile Slide-Over Menu Drawer -->
   <aside class="drawer hidden" id="menuDrawer" role="dialog" aria-label="Menu navigasi">
     <div class="drawer-head">
@@ -234,18 +242,22 @@
       <a href="#/4" class="drawer-link" data-route="4">Tutorial & FAQ</a>
       <a href="#/5" class="drawer-link" data-route="5">Leaderboard</a>
       <a href="#/6" class="drawer-link" data-route="6">Jadwal Tayang</a>
+      <a href="#/admin" class="drawer-link hidden" id="drawerAdminLink" data-route="admin">Dashboard Admin</a>
     </div>
     <div class="drawer-divider"></div>
     <div class="drawer-actions">
       <button class="btn-soft-full" id="drawerCartBtn">Buka Keranjang</button>
       <button class="btn-soft-full" id="drawerOrdersBtn">Riwayat Pesanan</button>
+      <div id="drawerAuthSlot" class="drawer-actions"></div>
     </div>
   </aside>
 
   <!-- Toast Stack -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config-data.js"></script>
+  <script src="js/supabase-client.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
