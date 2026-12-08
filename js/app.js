@@ -94,7 +94,7 @@
     const now = new Date();
     const pad = (n) => String(n).padStart(2, "0");
     const rand = Math.floor(100 + Math.random() * 900);
-    return `AK-${pad(now.getDate())}${pad(now.getMonth() + 1)}-${rand}`;
+    return `ST-${pad(now.getDate())}${pad(now.getMonth() + 1)}-${rand}`;
   }
 
   function buildWhatsAppUrl(number, message) {
@@ -108,8 +108,8 @@
   function initShell() {
     document.title = `${CFG.storeName} — ${CFG.storeTagline}`;
     const brandHeader = document.getElementById("brandNameHeader");
-    if (CFG.storeName === "APLIKITA") {
-      brandHeader.innerHTML = `<span class="brand-dark">APLI</span><span class="brand-accent">KITA</span>`;
+    if (CFG.storeName === "STASY STORE") {
+      brandHeader.innerHTML = `<span class="brand-accent">STASY</span> <span class="brand-dark">STORE</span>`;
     } else {
       brandHeader.textContent = CFG.storeName;
     }
@@ -352,7 +352,7 @@
           <form class="form-stack" id="warrantyForm">
             <div>
               <label class="field-label" for="wOrderId">ID Order / Nama Pembeli</label>
-              <input class="input-control" id="wOrderId" required placeholder="Contoh: AK-0812-402 / Nadia" />
+              <input class="input-control" id="wOrderId" required placeholder="Contoh: ST-0812-402 / Nadia" />
             </div>
             <div>
               <label class="field-label" for="wProduct">Produk & Paket</label>
@@ -1263,7 +1263,7 @@
                 </div>
                 ${
                   CFG.qrisImageUrl
-                    ? `<a href="${escapeHtml(CFG.qrisImageUrl)}" download="QRIS-APLIKITA.jpg" class="btn-mini btn-mini-outline">Download QRIS</a>`
+                    ? `<a href="${escapeHtml(CFG.qrisImageUrl)}" download="QRIS-STASY-STORE.jpg" class="btn-mini btn-mini-outline">Download QRIS</a>`
                     : ""
                 }
               </div>

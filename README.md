@@ -1,6 +1,6 @@
-# APLIKITA — Digital Subscription & Premium Apps Storefront
+# STASY STORE — Digital Subscription & Premium Apps Storefront
 
-Web storefront modern minimalis untuk produk digital & akun premium (Netflix, CapCut, Claude AI, ChatGPT, Canva, Spotify, Vidio, dll.) dengan checkout **QRIS Statis** & **WhatsApp Business**.
+Web storefront modern minimalis untuk produk digital & akun premium (Netflix, CapCut, Claude AI, ChatGPT, Canva, Spotify, Vidio, dll.) dengan checkout **QRIS Statis (`QR STASY STORE`)** & **WhatsApp Business**.
 
 ## Cara Ubah Data Toko
 Cukup edit 1 file: `js/config-data.js`:
@@ -13,4 +13,4 @@ Cukup edit 1 file: `js/config-data.js`:
 1. Buka repository ini di GitHub → **Settings** → **Pages**.
 2. Pada **Build and deployment → Source**, pilih **Deploy from a branch**.
 3. Pilih branch `main` dan folder `/ (root)` lalu klik **Save**.
-4. Dalam ±1 menit, website langsung online 24/7 di `https://<username>.github.io/<nama-repo>/`.
+4. Website aktif 24/7 di `https://nurvitaza.github.io/stasy-store/`.

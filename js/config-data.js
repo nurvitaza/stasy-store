@@ -4,11 +4,11 @@
  */
 
 window.STORE_CONFIG = {
-  storeName: "APLIKITA",
+  storeName: "STASY STORE",
   storeTagline: "Akun Premium & Produk Digital Bergaransi",
   storeSubtitle: "Proses cepat, harga transparan, garansi penuh, pembayaran via QRIS & e-wallet.",
   copyrightYear: "2026",
-  whatsappNumber: "6285155013099", // WA Bisnis APLIKITA (085155013099)
+  whatsappNumber: "6285155013099", // WA Bisnis STASY STORE (085155013099)
   qrisImageUrl: "assets/qris.jpg", // Gambar QRIS asli GoPay Merchant
   qrisMerchantName: "QR STASY STORE",
   qrisNmid: "ID1024310559504",
@@ -516,7 +516,7 @@ window.STORE_REVIEWS = [
     rating: 5,
     date: "Kemarin",
     comment: "Enak banget checkout-nya tinggal pilih paket lalu scan QRIS. CapCut Pro langsung aktif tanpa ribet.",
-    reply: "Yeay senang dengarnya! Terima kasih sudah belanja di APLIKITA Kak Salsa."
+    reply: "Yeay senang dengarnya! Terima kasih sudah belanja di STASY STORE Kak Salsa."
   },
   {
     name: "Dimas Aji",
