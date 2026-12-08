@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="akBg" x1="12" y1="8" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C"/>
+      <stop offset="52%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="akSheen" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded Squircle Tile -->
+  <rect x="6" y="6" width="108" height="108" rx="30" fill="url(#akBg)"/>
+  <rect x="6" y="6" width="108" height="108" rx="30" fill="url(#akSheen)"/>
+  <!-- Subtle inner border -->
+  <rect x="8" y="8" width="104" height="104" rx="28" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="2"/>
+  <!-- Stylized Geometric 'A' + Play/App Spark -->
+  <path d="M55.6 29.5C57.5 25.5 62.5 25.5 64.4 29.5L88.8 81.2C90.4 84.6 87.9 88.5 84.1 88.5H74.6C72.4 88.5 70.4 87.2 69.5 85.2L65.4 76H47.6L43.5 85.2C42.6 87.2 40.6 88.5 38.4 88.5H35.9C32.1 88.5 29.6 84.6 31.2 81.2L55.6 29.5ZM60.2 46.2L52.8 63H67.4L60.2 46.2Z" fill="#FFFFFF"/>
+  <!-- Floating App Dot / Play Accent -->
+  <circle cx="88" cy="34" r="8" fill="#FEF08A"/>
+</svg>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APLIKITA — Katalog Produk Digital & Akun Premium</title>
+  <meta name="description" content="Toko produk digital & akun premium bergaransi. Proses cepat, harga transparan, pembayaran QRIS & WhatsApp." />
+  <meta name="theme-color" content="#F97316" />
+  <link rel="icon" type="image/svg+xml" href="assets/aplikita-logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Ambient Background -->
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- Sticky Top Header -->
+  <header class="top-header">
+    <div class="header-inner">
+      <a href="#/1" class="brand-link" aria-label="Beranda">
+        <img src="assets/aplikita-logo.svg" alt="Logo APLIKITA" class="brand-logo-img" />
+        <span class="brand-text" id="brandNameHeader"><span class="brand-dark">APLI</span><span class="brand-accent">KITA</span></span>
+      </a>
+
+      <!-- Desktop Navigation Links -->
+      <nav class="desktop-nav" aria-label="Navigasi utama">
+        <a href="#/1" data-route="1">Beranda</a>
+        <a href="#/2" data-route="2">Info & Garansi</a>
+        <a href="#/3" data-route="3">Katalog</a>
+        <a href="#/4" data-route="4">Tutorial</a>
+        <a href="#/5" data-route="5">Leaderboard</a>
+        <a href="#/6" data-route="6">Jadwal Tayang</a>
+      </nav>
+
+      <!-- Header Right Actions -->
+      <div class="header-actions">
+        <button class="icon-btn" id="musicFab" aria-label="Musik Latar" title="Musik Latar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </button>
+
+        <button class="icon-btn" id="notifBtn" aria-label="Notifikasi" title="Notifikasi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span class="badge-dot" id="notifBadge">3</span>
+        </button>
+
+        <button class="icon-btn" id="cartBtn" aria-label="Keranjang" title="Keranjang">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          </svg>
+          <span class="badge-dot badge-orange hidden" id="cartBadge">0</span>
+        </button>
+
+        <button class="btn-pill btn-outline desktop-only" id="ordersHeaderBtn">Pesanan</button>
+        <a href="#/3" class="btn-pill btn-primary-sky" id="quickCatalogBtn">Belanja</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Announcement Marquee -->
+  <div class="marquee-bar" role="region" aria-label="Pengumuman toko">
+    <div class="marquee-track" id="marqueeTrack"></div>
+  </div>
+
+  <!-- Main Content Shell -->
+  <main class="page-shell">
+    <div class="main-container" id="appRoot">
+      <!-- Dynamic route content rendered by app.js -->
+    </div>
+
+    <!-- Footer -->
+    <footer class="site-footer" role="contentinfo">
+      <div class="footer-grid">
+        <div class="footer-col footer-brand-col">
+          <div class="footer-logo">
+            <img src="assets/aplikita-logo.svg" alt="Logo APLIKITA" class="brand-logo-img brand-logo-img-sm" />
+            <span id="brandNameFooter">APLIKITA</span>
+          </div>
+          <p class="footer-desc" id="footerDesc">
+            Layanan produk digital & akun premium bergaransi dengan proses cepat dan pembayaran QRIS instan.
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Menu</h4>
+          <ul>
+            <li><a href="#/1">Beranda</a></li>
+            <li><a href="#/3">Katalog Produk</a></li>
+            <li><a href="#/2">Info & Garansi</a></li>
+            <li><a href="#/4">Pusat Tutorial</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Kontak Admin</h4>
+          <ul id="footerContacts"></ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Pembayaran</h4>
+          <div class="payment-pill-group">
+            <span class="pay-chip pay-qris">QRIS</span>
+            <span class="pay-chip">GoPay</span>
+            <span class="pay-chip">DANA</span>
+            <span class="pay-chip">OVO</span>
+            <span class="pay-chip">ShopeePay</span>
+            <span class="pay-chip">m-Banking</span>
+          </div>
+          <p class="footer-meta" id="footerCopyright">© 2026 APLIKITA</p>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Notification Popover -->
+  <div class="popover hidden" id="notifPopover" role="dialog" aria-label="Daftar notifikasi">
+    <div class="popover-head">
+      <strong>Notifikasi</strong>
+      <div class="popover-head-actions">
+        <button class="text-btn" id="markReadBtn">Tandai dibaca</button>
+        <button class="text-btn text-danger" id="clearNotifBtn">Hapus</button>
+      </div>
+    </div>
+    <div class="popover-body" id="notifList"></div>
+  </div>
+
+  <!-- Music Popover -->
+  <div class="popover music-popover-top hidden" id="musicPopover" role="dialog" aria-label="Pemutar musik">
+    <div class="music-popover-head">
+      <span>Musik Latar</span>
+      <button class="text-btn text-danger" id="disableMusicBtn">Matikan</button>
+    </div>
+    <div class="music-embed-slot" id="musicEmbedSlot">
+      <p class="music-placeholder">Klik <strong>Putar Playlist Santai</strong> atau tempel link Spotify / YouTube di bawah.</p>
+    </div>
+    <div class="music-controls">
+      <input type="url" id="musicUrlInput" placeholder="Tempel link Spotify / YouTube..." />
+      <button class="btn-mini" id="applyMusicBtn">Pakai</button>
+    </div>
+    <button class="btn-soft-full" id="playDefaultMusicBtn">Putar Playlist Santai Default</button>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="mobile-bottom-nav" aria-label="Navigasi mobile">
+    <a href="#/1" class="bnav-item" data-route="1">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+      <span>Beranda</span>
+    </a>
+    <a href="#/3" class="bnav-item" data-route="3">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+        <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+        <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+      </svg>
+      <span>Katalog</span>
+    </a>
+    <a href="#/5" class="bnav-item" data-route="5">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+        <path d="M4 22h16"></path>
+        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+      </svg>
+      <span>Lboard</span>
+    </a>
+    <button class="bnav-item" id="mobileOrdersBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+      </svg>
+      <span>Pesanan</span>
+    </button>
+    <button class="bnav-item" id="mobileMenuBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+      <span>Menu</span>
+    </button>
+  </nav>
+
+  <!-- Reusable Modal Backdrop & Containers -->
+  <div class="modal-backdrop hidden" id="modalBackdrop"></div>
+
+  <!-- Product Package Selection Modal -->
+  <div class="modal hidden" id="productModal" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+    <div class="modal-sheet" id="productModalContent"></div>
+  </div>
+
+  <!-- Cart Modal -->
+  <div class="modal hidden" id="cartModal" role="dialog" aria-modal="true" aria-label="Keranjang belanja">
+    <div class="modal-sheet" id="cartModalContent"></div>
+  </div>
+
+  <!-- Checkout Modal (QRIS Statis & WhatsApp) -->
+  <div class="modal hidden" id="checkoutModal" role="dialog" aria-modal="true" aria-label="Checkout pesanan">
+    <div class="modal-sheet modal-sheet-wide" id="checkoutModalContent"></div>
+  </div>
+
+  <!-- Orders History Modal -->
+  <div class="modal hidden" id="ordersModal" role="dialog" aria-modal="true" aria-label="Riwayat pesanan">
+    <div class="modal-sheet" id="ordersModalContent"></div>
+  </div>
+
+  <!-- Mobile Slide-Over Menu Drawer -->
+  <aside class="drawer hidden" id="menuDrawer" role="dialog" aria-label="Menu navigasi">
+    <div class="drawer-head">
+      <strong id="drawerBrandName">APLIKITA</strong>
+      <button class="close-btn" id="closeDrawerBtn" aria-label="Tutup menu">&times;</button>
+    </div>
+    <div class="drawer-links">
+      <a href="#/1" class="drawer-link" data-route="1">Beranda</a>
+      <a href="#/3" class="drawer-link" data-route="3">Katalog Produk</a>
+      <a href="#/2" class="drawer-link" data-route="2">Info & Garansi</a>
+      <a href="#/4" class="drawer-link" data-route="4">Tutorial & FAQ</a>
+      <a href="#/5" class="drawer-link" data-route="5">Leaderboard</a>
+      <a href="#/6" class="drawer-link" data-route="6">Jadwal Tayang</a>
+    </div>
+    <div class="drawer-divider"></div>
+    <div class="drawer-actions">
+      <button class="btn-soft-full" id="drawerCartBtn">Buka Keranjang</button>
+      <button class="btn-soft-full" id="drawerOrdersBtn">Riwayat Pesanan</button>
+    </div>
+  </aside>
+
+  <!-- Toast Stack -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="js/config-data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
