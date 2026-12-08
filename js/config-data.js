@@ -183,21 +183,21 @@ window.STORE_PRODUCTS = [
         "group": "Semi Private 2u",
         "label": "Semi Private 2u · 30 hari",
         "price": 55000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "netflix-12",
         "group": "Semi Private 2u",
         "label": "Semi Private 2u · 60 hari",
         "price": 90000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "netflix-13",
         "group": "Semi Private 2u",
         "label": "Semi Private 2u · 90 hari",
         "price": 125000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "netflix-14",
@@ -281,7 +281,7 @@ window.STORE_PRODUCTS = [
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 176000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -306,42 +306,42 @@ window.STORE_PRODUCTS = [
         "group": "Sharing 3 User",
         "label": "Sharing 3 User · 1 hari",
         "price": 7000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "capcut-2",
         "group": "Sharing 3 User",
         "label": "Sharing 3 User · 2 hari",
         "price": 7500,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "capcut-3",
         "group": "Sharing 3 User",
         "label": "Sharing 3 User · 3 hari",
         "price": 8000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "capcut-4",
         "group": "Sharing 3 User",
         "label": "Sharing 3 User · 7 hari",
         "price": 18500,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "capcut-5",
         "group": "Sharing 3 User",
         "label": "Sharing 3 User · 14 hari",
         "price": 20000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "capcut-6",
         "group": "Sharing 3 User",
         "label": "Sharing 3 User · 30 hari",
         "price": 29500,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "capcut-7",
@@ -404,7 +404,7 @@ window.STORE_PRODUCTS = [
         "group": "Private garansi 7d",
         "label": "Private garansi 7d · 30 hari",
         "price": 134000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "capcut-16",
@@ -443,14 +443,14 @@ window.STORE_PRODUCTS = [
         "group": "Pro 3u",
         "label": "Pro 3u · 7 hari",
         "price": 80000,
-        "stock": 1
+        "stock": 2
       },
       {
         "id": "claude-3",
         "group": "Pro private",
         "label": "Pro private · 30 hari",
         "price": 400000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "claude-4",
@@ -464,14 +464,14 @@ window.STORE_PRODUCTS = [
         "group": "Pro 5u",
         "label": "Pro 5u · 30 hari",
         "price": 105000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "claude-6",
         "group": "Pro 3u",
         "label": "Pro 3u · 30 hari",
         "price": 150000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -496,63 +496,63 @@ window.STORE_PRODUCTS = [
         "group": "Sharing 8 user",
         "label": "Sharing 8 user · 1 hari",
         "price": 10000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "chatgpt-2",
         "group": "Sharing 8 user",
         "label": "Sharing 8 user · 3 hari",
         "price": 11000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "chatgpt-3",
         "group": "Sharing 8 user",
         "label": "Sharing 8 user · 7 hari",
         "price": 24000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "chatgpt-4",
         "group": "Sharing 8 user",
         "label": "Sharing 8 user · 14 hari",
         "price": 25000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "chatgpt-5",
         "group": "Sharing 8 user",
         "label": "Sharing 8 user · 30 hari",
         "price": 45000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "chatgpt-6",
         "group": "Sharing 6 user plus",
         "label": "Sharing 6 user plus · 30 hari",
         "price": 50000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "chatgpt-7",
         "group": "Sharing 3 user plus",
         "label": "Sharing 3 user plus · 30 hari",
         "price": 80000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "chatgpt-8",
         "group": "Sharing 2 user plus",
         "label": "Sharing 2 user plus · 30 hari",
         "price": 115000,
-        "stock": 1
+        "stock": 2
       },
       {
         "id": "chatgpt-9",
         "group": "Private plus",
         "label": "Private plus · 30 hari",
         "price": 339000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "chatgpt-10",
@@ -714,21 +714,21 @@ window.STORE_PRODUCTS = [
         "group": "Anlim",
         "label": "Anlim · 30 hari",
         "price": 50000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "disney-10",
         "group": "Private premium",
         "label": "Private premium · 30 hari",
         "price": 109000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "disney-11",
         "group": "Private basic",
         "label": "Private basic · 30 hari",
         "price": 55000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -933,21 +933,21 @@ window.STORE_PRODUCTS = [
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 69000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "hbomax-9",
         "group": "Private",
         "label": "Private · 60 hari",
         "price": 148000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "hbomax-10",
         "group": "Private",
         "label": "Private · 90 hari",
         "price": 227000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -1014,7 +1014,7 @@ window.STORE_PRODUCTS = [
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 49000,
-        "stock": 1
+        "stock": 2
       }
     ]
   },
@@ -1039,28 +1039,28 @@ window.STORE_PRODUCTS = [
         "group": "Indplan (Login Gsuite)",
         "label": "Indplan (Login Gsuite) · 1 bulan",
         "price": 40000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "youtube-2",
         "group": "Indplan (Login Gmail)",
         "label": "Indplan (Login Gmail) · 1 bulan",
         "price": 35000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "youtube-3",
         "group": "Famplan Invite (Gar BF Only)",
         "label": "Famplan Invite (Gar BF Only) · 30 hari",
         "price": 24000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "youtube-4",
         "group": "Famplan Invite (Gar BF Only)",
         "label": "Famplan Invite (Gar BF Only) · 60 hari",
         "price": 28000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "youtube-5",
@@ -1098,42 +1098,42 @@ window.STORE_PRODUCTS = [
         "group": "Famplan",
         "label": "Famplan · 30 hari",
         "price": 44000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "spotify-2",
         "group": "Famplan",
         "label": "Famplan · 60 hari",
         "price": 55000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "spotify-3",
         "group": "Famplan",
         "label": "Famplan · 90 hari",
         "price": 65000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "spotify-4",
         "group": "Indplan",
         "label": "Indplan · 30 hari",
         "price": 41000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "spotify-5",
         "group": "Indplan (Garansi 24 Jam)",
         "label": "Indplan (Garansi 24 Jam) · 90 hari",
         "price": 35000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "spotify-6",
         "group": "Indplan (Garansi 7 Hari)",
         "label": "Indplan (Garansi 7 Hari) · 90 hari",
         "price": 45000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -1158,28 +1158,28 @@ window.STORE_PRODUCTS = [
         "group": "VIP (Android only) Sharing",
         "label": "VIP (Android only) Sharing · 7 hari",
         "price": 17000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "meitu-2",
         "group": "VIP (Android only) Sharing",
         "label": "VIP (Android only) Sharing · 30 hari",
         "price": 25000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "meitu-3",
         "group": "VIP (Android only) Private",
         "label": "VIP (Android only) Private · 7 hari",
         "price": 20000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "meitu-4",
         "group": "VIP (Android only) Private",
         "label": "VIP (Android only) Private · 30 hari",
         "price": 35000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "meitu-5",
@@ -1259,7 +1259,7 @@ window.STORE_PRODUCTS = [
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 35700,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -1335,42 +1335,42 @@ window.STORE_PRODUCTS = [
         "group": "Sharing",
         "label": "Sharing · 7 hari",
         "price": 14000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "picsart-2",
         "group": "Sharing",
         "label": "Sharing · 30 hari",
         "price": 21000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "picsart-3",
         "group": "Sharing",
         "label": "Sharing · 60 hari",
         "price": 29000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "picsart-4",
         "group": "Private",
         "label": "Private · 7 hari",
         "price": 19000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "picsart-5",
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 40000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "picsart-6",
         "group": "Private",
         "label": "Private · 60 hari",
         "price": 55000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "picsart-7",
@@ -1422,14 +1422,14 @@ window.STORE_PRODUCTS = [
         "group": "Private",
         "label": "Private · 7 hari",
         "price": 18000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "ilovepdf-5",
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 40000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "ilovepdf-6",
@@ -1460,21 +1460,21 @@ window.STORE_PRODUCTS = [
         "group": "Platinum All Device 2U",
         "label": "Platinum All Device 2U · 30 hari",
         "price": 40000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "vidio-2",
         "group": "Platinum Mobile 2U",
         "label": "Platinum Mobile 2U · 30 hari",
         "price": 31000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "vidio-3",
         "group": "Platinum Mobile Private",
         "label": "Platinum Mobile Private · 30 hari",
         "price": 39000,
-        "stock": 1
+        "stock": 2
       }
     ]
   },
@@ -1498,21 +1498,21 @@ window.STORE_PRODUCTS = [
         "group": "iMess (invite email / Apple ID)",
         "label": "iMess (invite email / Apple ID) · 30 hari",
         "price": 21000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "applemusic-2",
         "group": "iMess (invite email / Apple ID)",
         "label": "iMess (invite email / Apple ID) · 60 hari",
         "price": 24000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "applemusic-3",
         "group": "iMess (invite email / Apple ID)",
         "label": "iMess (invite email / Apple ID) · 90 hari",
         "price": 27000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -1595,14 +1595,14 @@ window.STORE_PRODUCTS = [
         "group": "Private",
         "label": "Private · 7 hari",
         "price": 27000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "grammarly-5",
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 60000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -1625,42 +1625,42 @@ window.STORE_PRODUCTS = [
         "group": "Famplan invite",
         "label": "Famplan invite · 30 hari",
         "price": 35000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "gemini-2",
         "group": "Famplan invite",
         "label": "Famplan invite · 60 hari",
         "price": 50000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "gemini-3",
         "group": "Famplan invite",
         "label": "Famplan invite · 90 hari",
         "price": 65000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "gemini-4",
         "group": "Famplan invite",
         "label": "Famplan invite · 180 hari",
         "price": 110000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "gemini-5",
         "group": "Famplan invite",
         "label": "Famplan invite · 360 hari",
         "price": 200000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "gemini-6",
         "group": "Famhead Gemini",
         "label": "Famhead Gemini · 30 hari",
         "price": 100000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -1684,21 +1684,21 @@ window.STORE_PRODUCTS = [
         "group": "Sharing Premium",
         "label": "Sharing Premium · 30 hari",
         "price": 23000,
-        "stock": 1
+        "stock": 2
       },
       {
         "id": "iqiyi-2",
         "group": "Sharing Premium",
         "label": "Sharing Premium · 90 hari",
         "price": 27000,
-        "stock": 1
+        "stock": 2
       },
       {
         "id": "iqiyi-3",
         "group": "Sharing Premium",
         "label": "Sharing Premium · 360 hari",
         "price": 32000,
-        "stock": 1
+        "stock": 2
       }
     ]
   },
@@ -1964,14 +1964,14 @@ window.STORE_PRODUCTS = [
         "group": "Sharing",
         "label": "Sharing · 30 hari",
         "price": 42000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "perplexity-2",
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 200000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -1994,28 +1994,28 @@ window.STORE_PRODUCTS = [
         "group": "Head MS 365",
         "label": "Head MS 365 · 30 hari",
         "price": 27000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "ms365-2",
         "group": "Invite MS 365",
         "label": "Invite MS 365 · 30 hari",
         "price": 23000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "ms365-3",
         "group": "Invite MS 365",
         "label": "Invite MS 365 · 60 hari",
         "price": 29000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "ms365-4",
         "group": "Invite MS 365",
         "label": "Invite MS 365 · 90 hari",
         "price": 35000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -2105,7 +2105,7 @@ window.STORE_PRODUCTS = [
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 50000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -2128,7 +2128,7 @@ window.STORE_PRODUCTS = [
         "group": "Figma Pro Private",
         "label": "Figma Pro Private · 2 tahun",
         "price": 116000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -2151,28 +2151,28 @@ window.STORE_PRODUCTS = [
         "group": "Private Wink Plus (iOS & Android)",
         "label": "Private Wink Plus (iOS & Android) · 7 hari",
         "price": 18000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "wink-2",
         "group": "Private Wink Plus (iOS & Android)",
         "label": "Private Wink Plus (iOS & Android) · 30 hari",
         "price": 84000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "wink-3",
         "group": "Sharing Wink Plus (iOS & Android)",
         "label": "Sharing Wink Plus (iOS & Android) · 7 hari",
         "price": 15000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "wink-4",
         "group": "Sharing Wink Plus (iOS & Android)",
         "label": "Sharing Wink Plus (iOS & Android) · 30 hari",
         "price": 32000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -2195,28 +2195,28 @@ window.STORE_PRODUCTS = [
         "group": "Sharing (4U) Basic",
         "label": "Sharing (4U) Basic · 30 hari",
         "price": 32000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "loklok-2",
         "group": "Sharing (4U) Standard",
         "label": "Sharing (4U) Standard · 30 hari",
         "price": 37000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "loklok-3",
         "group": "Private Basic",
         "label": "Private Basic · 30 hari",
         "price": 75000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "loklok-4",
         "group": "Private Standard (Support TV)",
         "label": "Private Standard (Support TV) · 30 hari",
         "price": 95000,
-        "stock": 0
+        "stock": 2
       }
     ]
   },
@@ -2239,14 +2239,14 @@ window.STORE_PRODUCTS = [
         "group": "Sharing",
         "label": "Sharing · 30 hari",
         "price": 22000,
-        "stock": 0
+        "stock": 2
       },
       {
         "id": "quillbot-2",
         "group": "Private",
         "label": "Private · 30 hari",
         "price": 60000,
-        "stock": 0
+        "stock": 2
       }
     ]
   }

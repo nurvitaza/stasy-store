@@ -176,6 +176,24 @@
     return Math.min(subtotal, Number(voucher.discount_value || 0));
   }
 
+  function buildOrderTermsText(items) {
+    if (!Array.isArray(items) || !items.length) return "";
+    const blocks = [];
+    const seen = new Set();
+    items.forEach((it) => {
+      if (!it.productId || seen.has(it.productId)) return;
+      seen.add(it.productId);
+      const prod = PRODUCTS.find((p) => p.id === it.productId);
+      if (prod && Array.isArray(prod.terms) && prod.terms.length) {
+        blocks.push(`[${prod.name}]\n` + prod.terms.map((t) => `• ${t}`).join("\n"));
+      }
+    });
+    if (!blocks.length) {
+      return "• Dilarang mengubah email/password pada akun Sharing.\n• Wajib upload screenshot (SS) berhasil login untuk mengaktifkan garansi.";
+    }
+    return blocks.join("\n\n");
+  }
+
   // =========================================================
   // Static Shell Hydration
   // =========================================================
@@ -1853,6 +1871,7 @@
       ].filter(Boolean);
 
       const waUrl = buildWhatsAppUrl(CFG.whatsappNumber, lines.join("\n"));
+      const autoOrderTerms = buildOrderTermsText(items);
 
       // Save to Supabase cloud orders if logged in
       if (SB.isConfigured() && state.authUser) {
@@ -1869,6 +1888,7 @@
             voucher_code: voucherCode,
             discount_amount: discountAmount,
             payment_proof: state.paymentProofDataUrl || "",
+            order_terms: autoOrderTerms,
             status: "pending"
           });
           if (voucherCode) {
@@ -1889,6 +1909,7 @@
         total,
         voucher_code: voucherCode,
         discount_amount: discountAmount,
+        order_terms: autoOrderTerms,
         waUrl
       };
       state.orders.unshift(orderRecord);
@@ -2007,6 +2028,52 @@
                         : ""
                     }
                     ${
+                      (() => {
+                        const termsTxt = (ord.order_terms || buildOrderTermsText(items)).trim();
+                        return termsTxt
+                          ? `<details class="order-snk-box" ${ord.delivered_account ? "open" : ""}>
+                              <summary>📋 Syarat & Ketentuan Akun & Garansi</summary>
+                              <pre class="order-snk-pre">${escapeHtml(termsTxt)}</pre>
+                            </details>`
+                          : "";
+                      })()
+                    }
+                    ${
+                      isCloud && (ord.delivered_account || ord.status === "completed")
+                        ? `<div class="login-proof-box">
+                            <div class="login-proof-head">
+                              <span>📲 Bukti Screenshot (SS) Berhasil Login</span>
+                              ${
+                                ord.login_proof
+                                  ? `<span class="order-status-pill st-completed">✓ Garansi Aktif</span>`
+                                  : `<span class="order-status-pill st-pending">Wajib Upload</span>`
+                              }
+                            </div>
+                            <p style="margin:4px 0 8px;font-size:0.75rem;color:var(--text-muted)">
+                              ${
+                                ord.login_proof
+                                  ? "SS berhasil login sudah diterima admin. Klik gambar untuk melihat."
+                                  : "Setelah berhasil login ke aplikasi, wajib upload screenshot halaman akun agar garansi resmi aktif."
+                              }
+                            </p>
+                            ${
+                              ord.login_proof
+                                ? `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+                                    <img src="${escapeHtml(ord.login_proof)}" alt="Bukti SS Login" class="admin-proof-thumb" data-zoom-cust-login="${idx}" />
+                                    <div style="font-size:0.74rem;color:#6ee7b7">
+                                      Terkirim ${ord.login_proof_at ? escapeHtml(new Date(ord.login_proof_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })) : "✓"}
+                                    </div>
+                                  </div>`
+                                : ""
+                            }
+                            <label class="proof-upload-label" for="loginProofInput_${idx}">
+                              📸 ${ord.login_proof ? "Ganti SS Berhasil Login" : "Upload SS Berhasil Login"}
+                            </label>
+                            <input type="file" id="loginProofInput_${idx}" accept="image/*" class="hidden" data-login-proof-file="${ord.id}" />
+                          </div>`
+                        : ""
+                    }
+                    ${
                       isCloud && ord.status === "completed" && !state.cloudReviews.some((r) => r.order_id === ord.id)
                         ? `<div class="review-write-box" data-rev-box="${ord.id}">
                             <div style="font-size:0.78rem;font-weight:700;color:#fdba74">⭐ Pesanan selesai! Tulis testimoni kamu:</div>
@@ -2049,6 +2116,32 @@
           showToast("Detail akun berhasil disalin!");
         } catch {
           showToast("Silakan blok & salin manual detail akun di kotak hitam.");
+        }
+      });
+    });
+
+    // Customer upload & zoom SS Login Proof
+    container.querySelectorAll("[data-zoom-cust-login]").forEach((img) => {
+      img.addEventListener("click", () => {
+        const idx = Number(img.getAttribute("data-zoom-cust-login"));
+        if (list[idx]?.login_proof) openProofLightbox(list[idx].login_proof);
+      });
+    });
+
+    container.querySelectorAll("[data-login-proof-file]").forEach((fileInput) => {
+      fileInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        const orderId = fileInput.getAttribute("data-login-proof-file");
+        if (!file || !orderId) return;
+        try {
+          showToast("Mengunggah bukti SS Login...");
+          const compressed = await compressImageToDataUrl(file, 920, 0.72);
+          await SB.submitOrderLoginProof(orderId, compressed);
+          state.cloudOrders = await SB.fetchMyOrders(state.authUser.id);
+          showToast("✅ Bukti SS Login terkirim! Garansi resmi aktif.");
+          renderOrdersModal();
+        } catch (err) {
+          showToast("Gagal upload SS Login: " + (err.message || "Pastikan SQL terbaru sudah dijalankan."));
         }
       });
     });
@@ -2532,10 +2625,29 @@
                               <div>
                                 <strong style="font-size:0.82rem;color:#7dd3fc">📷 Bukti Transfer QRIS Terlampir</strong>
                                 <div style="font-size:0.74rem;color:var(--text-muted);margin:2px 0 6px">Klik gambar untuk perbesar & cek nominal transfer.</div>
-                                <button type="button" class="btn-mini" data-zoom-proof="${ord.id}">🔍 Lihat Full</button>
+                                <button type="button" class="btn-mini" data-zoom-proof="${ord.id}">🔍 Lihat Bukti Bayar</button>
                               </div>
                             </div>`
                           : ""
+                      }
+
+                      ${
+                        ord.login_proof
+                          ? `<div class="admin-proof-box" style="background:rgba(16,185,129,0.09);border-color:rgba(52,211,153,0.3)">
+                              <img src="${escapeHtml(ord.login_proof)}" alt="SS Login ${escapeHtml(ord.order_code)}" class="admin-proof-thumb" data-zoom-login-proof="${ord.id}" />
+                              <div>
+                                <strong style="font-size:0.82rem;color:#6ee7b7">📲 Bukti SS Berhasil Login (Garansi Aktif)</strong>
+                                <div style="font-size:0.74rem;color:var(--text-muted);margin:2px 0 6px">
+                                  Dikirim pembeli ${ord.login_proof_at ? escapeHtml(new Date(ord.login_proof_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })) : ""}
+                                </div>
+                                <button type="button" class="btn-mini" style="background:#16a34a" data-zoom-login-proof="${ord.id}">🔍 Lihat SS Login</button>
+                              </div>
+                            </div>`
+                          : ord.delivered_account || ord.status === "completed"
+                            ? `<div style="font-size:0.75rem;color:#fcd34d;padding:6px 10px;border-radius:8px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.22)">
+                                ⏳ Menunggu pembeli meng-upload Bukti SS Berhasil Login
+                              </div>`
+                            : ""
                       }
 
                       <div class="admin-order-actions">
@@ -2559,6 +2671,8 @@
                         </div>
 
                         <textarea class="input-control" rows="2" data-order-delivered="${ord.id}" placeholder="Detail akun yang dikirim ke pembeli (email, password, profil/PIN, atau link invite)...">${escapeHtml(ord.delivered_account || "")}</textarea>
+
+                        <textarea class="input-control" rows="2" data-order-terms="${ord.id}" placeholder="📋 Syarat & Ketentuan akun/garansi (tampil di Pesanan Saya pembeli)...">${escapeHtml(ord.order_terms || buildOrderTermsText(items))}</textarea>
 
                         <div class="admin-inline-row">
                           <input class="input-control" style="flex:1" data-order-note="${ord.id}" value="${escapeHtml(ord.admin_note || "")}" placeholder="Catatan tambahan untuk pembeli (opsional)..." />
@@ -2826,13 +2940,14 @@
         const orderId = btn.getAttribute("data-order-save");
         const status = document.querySelector(`[data-order-status="${orderId}"]`)?.value || "pending";
         const delivered_account = document.querySelector(`[data-order-delivered="${orderId}"]`)?.value.trim() || "";
+        const order_terms = document.querySelector(`[data-order-terms="${orderId}"]`)?.value.trim() || "";
         const admin_note = document.querySelector(`[data-order-note="${orderId}"]`)?.value.trim() || "";
         const pickedVaultId = document.querySelector(`[data-order-vault-pick="${orderId}"]`)?.value || "";
 
         btn.disabled = true;
         btn.textContent = "Menyimpan...";
         try {
-          await SB.updateOrder(orderId, { status, delivered_account, admin_note });
+          await SB.updateOrder(orderId, { status, delivered_account, order_terms, admin_note });
           if (pickedVaultId) {
             const pickedItem = state.adminInventory.find((v) => v.id === pickedVaultId);
             await SB.markInventoryDelivered(pickedVaultId, orderId);
@@ -2850,12 +2965,20 @@
       });
     });
 
-    // Zoom uploaded payment proof
+    // Zoom uploaded payment proof & customer SS login proof
     document.querySelectorAll("[data-zoom-proof]").forEach((el) => {
       el.addEventListener("click", () => {
         const oid = el.getAttribute("data-zoom-proof");
         const ord = state.adminOrders.find((o) => o.id === oid);
         if (ord?.payment_proof) openProofLightbox(ord.payment_proof);
+      });
+    });
+
+    document.querySelectorAll("[data-zoom-login-proof]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const oid = el.getAttribute("data-zoom-login-proof");
+        const ord = state.adminOrders.find((o) => o.id === oid);
+        if (ord?.login_proof) openProofLightbox(ord.login_proof);
       });
     });
 

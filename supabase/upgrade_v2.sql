@@ -4,11 +4,30 @@
 -- Fitur: Upload Bukti QRIS, Voucher Diskon, Testimoni Asli, Leaderboard Live
 -- =====================================================================
 
--- 1. Tambah kolom Bukti Bayar QRIS & Voucher pada tabel orders
+-- 1. Tambah kolom Bukti Bayar QRIS, Voucher, S&K Order, & Bukti SS Login pada tabel orders
 alter table public.orders
   add column if not exists payment_proof text default '',
   add column if not exists voucher_code text default '',
-  add column if not exists discount_amount integer not null default 0;
+  add column if not exists discount_amount integer not null default 0,
+  add column if not exists order_terms text default '',
+  add column if not exists login_proof text default '',
+  add column if not exists login_proof_at timestamptz null;
+
+-- RPC aman agar pembeli HANYA bisa meng-upload Bukti SS Login milik ordernya sendiri (tanpa bisa ubah status/total)
+create or replace function public.submit_order_login_proof(p_order_id uuid, p_proof text)
+returns void
+language plpgsql
+security definer
+as $$
+begin
+  update public.orders
+  set login_proof = p_proof,
+      login_proof_at = now(),
+      updated_at = now()
+  where id = p_order_id
+    and user_id = auth.uid();
+end;
+$$;
 
 -- 2. Tabel VOUCHERS (Kelola kupon diskon dari Dashboard Admin)
 create table if not exists public.vouchers (

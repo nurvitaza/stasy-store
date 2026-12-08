@@ -177,6 +177,16 @@ window.StasyBackend = (() => {
     return data;
   }
 
+  async function submitOrderLoginProof(orderId, proofDataUrl) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { error } = await sb.rpc("submit_order_login_proof", {
+      p_order_id: orderId,
+      p_proof: proofDataUrl
+    });
+    if (error) throw error;
+  }
+
   // ---------------- ACCOUNT INVENTORY VAULT (ADMIN ONLY) ----------------
   async function fetchInventory() {
     const sb = getClient();
@@ -345,6 +355,7 @@ window.StasyBackend = (() => {
     fetchMyOrders,
     fetchAllOrders,
     updateOrder,
+    submitOrderLoginProof,
     fetchInventory,
     addInventoryItems,
     markInventoryDelivered,
