@@ -217,51 +217,88 @@
   }
 
   // =========================================================
-  // View 1: Beranda (#/1)
+  // View 1: Beranda (#/1) — Dark Luxury 2-Column Hero + 3D Showcase
   // =========================================================
   function renderHomeView() {
     const bestSellers = PRODUCTS.filter((p) => p.bestSeller || p.sold >= 160).slice(0, 5);
+    const showcaseApps = PRODUCTS.filter((p) => ["netflix", "capcut", "claude", "chatgpt"].includes(p.id));
     const reviewsPerPage = 4;
     const totalPages = Math.ceil(window.STORE_REVIEWS.length / reviewsPerPage);
     const startIdx = (state.reviewPage - 1) * reviewsPerPage;
     const pageReviews = window.STORE_REVIEWS.slice(startIdx, startIdx + reviewsPerPage);
 
     return `
-      <section class="hero-card">
-        <span class="hero-eyebrow">⚡ Instant Process · QRIS & WhatsApp Checkout</span>
-        <h1 class="hero-title">${escapeHtml(CFG.storeTagline)}</h1>
-        <p class="hero-desc">${escapeHtml(CFG.storeSubtitle)}</p>
-        <div class="hero-cta-row">
-          <a href="#/3" class="btn-pill btn-primary-orange">Buka Katalog Produk</a>
-          <a href="#/2" class="btn-pill hero-btn-ghost">Info & Garansi</a>
+      <section class="hero-luxury">
+        <div>
+          <span class="hero-eyebrow">✨ Instant Process · QRIS & WhatsApp Bisnis</span>
+          <h1 class="hero-title">Akses Aplikasi Premium <span>Tanpa Batas.</span></h1>
+          <p class="hero-desc">${escapeHtml(CFG.storeSubtitle)}</p>
+          <div class="hero-cta-row">
+            <a href="#/3" class="btn-pill btn-primary-orange">Jelajahi Katalog →</a>
+            <a href="#/2" class="btn-pill hero-btn-ghost">Info & Garansi</a>
+          </div>
+          <div class="stats-grid">
+            ${CFG.stats
+              .map(
+                (s) => `
+                <div class="stat-box">
+                  <div class="stat-value">${escapeHtml(s.value)}</div>
+                  <div class="stat-label">${escapeHtml(s.label)}</div>
+                </div>`
+              )
+              .join("")}
+          </div>
         </div>
-        <div class="stats-grid">
-          ${CFG.stats
-            .map(
-              (s) => `
-              <div class="stat-box">
-                <div class="stat-value">${escapeHtml(s.value)}</div>
-                <div class="stat-label">${escapeHtml(s.label)}</div>
-              </div>`
-            )
-            .join("")}
+
+        <div class="hero-visual-stage">
+          <img src="assets/hero-3d-dark.jpg" alt="STASY STORE 3D Luxury Showcase" class="hero-art-bg" />
+          <div class="hero-art-overlay"></div>
+          <div class="hero-float-stack">
+            <span class="hero-float-label">⚡ Paling Dicari Hari Ini — Klik untuk Order</span>
+            <div class="hero-float-cards">
+              ${showcaseApps
+                .map(
+                  (app) => `
+                  <button type="button" class="hero-app-pill" data-product-id="${escapeHtml(app.id)}">
+                    <img src="${escapeHtml(getAppLogoPath(app.id))}" alt="${escapeHtml(app.name)}" />
+                    <div>
+                      <strong>${escapeHtml(app.name.replace(" Premium 4K", " 4K"))}</strong>
+                      <span>Mulai ${formatIDR(getProductMinPrice(app))}</span>
+                    </div>
+                  </button>`
+                )
+                .join("")}
+            </div>
+          </div>
         </div>
       </section>
 
       <div class="feature-strip">
         <div class="feature-card">
+          <div class="feature-ico fi-orange">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
           <h4>Proses 1–5 Menit</h4>
           <p>Order masuk langsung diproses admin aktif setiap hari.</p>
         </div>
         <div class="feature-card">
+          <div class="feature-ico fi-sky">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h12l4 6-10 13L2 9z"/></svg>
+          </div>
           <h4>Harga Transparan</h4>
           <p>Pilih paket sharing, invite email, atau private tanpa biaya tersembunyi.</p>
         </div>
         <div class="feature-card">
+          <div class="feature-ico fi-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
           <h4>Garansi Penuh</h4>
           <p>Kendala akun langsung dibantu ganti sesuai masa aktif paket.</p>
         </div>
         <div class="feature-card">
+          <div class="feature-ico fi-violet">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm4 4h3v3h-3z"/></svg>
+          </div>
           <h4>QRIS Semua Bank</h4>
           <p>Bayar praktis via GoPay, OVO, DANA, ShopeePay, dan m-Banking.</p>
         </div>
@@ -269,18 +306,18 @@
 
       <section class="sub-section">
         <div class="sub-section-head">
-          <h3>Paling Laris Minggu Ini</h3>
+          <h3>🔥 Paling Laris Minggu Ini</h3>
           <a href="#/3" class="link-accent">Lihat semua →</a>
         </div>
         <div class="product-grid">
-          ${bestSellers.map(renderProductCard).join("")}
+          ${bestSellers.map((p, i) => renderProductCard(p, i)).join("")}
         </div>
       </section>
 
       <section class="sub-section">
         <div class="sub-section-head">
           <h3>Testimoni Pembeli (${window.STORE_REVIEWS.length})</h3>
-          <span style="font-size:0.8rem;color:var(--text-muted)">Terverifikasi</span>
+          <span style="font-size:0.8rem;color:var(--mint-text);font-weight:700">✓ Terverifikasi</span>
         </div>
         <div class="reviews-grid">
           ${pageReviews
@@ -1727,10 +1764,13 @@
     if (state.authUser) {
       const displayName = state.authProfile?.full_name || state.authUser.email?.split("@")[0] || "Akun";
       slot.innerHTML = `
-        ${state.isAdmin ? `<a href="#/admin" class="btn-pill btn-admin-badge">Admin</a>` : ""}
-        <button type="button" class="user-chip desktop-only" id="userChipBtn" title="${escapeHtml(state.authUser.email)}">
-          <span>${escapeHtml(displayName)}</span>
-        </button>
+        ${
+          state.isAdmin
+            ? `<a href="#/admin" class="btn-pill btn-admin-badge">⚡ Admin</a>`
+            : `<button type="button" class="user-chip desktop-only" id="userChipBtn" title="${escapeHtml(state.authUser.email)}">
+                <span>${escapeHtml(displayName)}</span>
+              </button>`
+        }
         <button type="button" class="btn-pill btn-outline" id="logoutHeaderBtn">Keluar</button>
       `;
       drawerSlot.innerHTML = `
