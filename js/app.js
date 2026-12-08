@@ -443,11 +443,20 @@
     return list;
   }
 
+  const CATEGORY_ICONS = {
+    Semua: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>`,
+    Streaming: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+    "AI & Kerja": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z"/></svg>`,
+    Editing: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+    Musik: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+    Belajar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`
+  };
+
   function getAppLogoPath(productId) {
     return `assets/logos/${productId}.png`;
   }
 
-  function renderProductCard(product) {
+  function renderProductCard(product, idx = 0) {
     const totalStock = getProductTotalStock(product);
     const isReady = totalStock > 0;
     const minPrice = getProductMinPrice(product);
@@ -457,9 +466,11 @@
     const logoSrc = getAppLogoPath(product.id);
 
     return `
-      <button type="button" class="product-card ${isReady ? "" : "is-out"}" data-product-id="${escapeHtml(product.id)}">
+      <button type="button" class="product-card ${isReady ? "" : "is-out"}" data-product-id="${escapeHtml(product.id)}" style="--card-delay:${Math.min(idx * 25, 250)}ms">
         <div class="product-thumb" style="background:${product.gradient}">
-          <span class="status-badge ${isReady ? "status-ready" : "status-habis"}">${isReady ? "Ready" : "Habis"}</span>
+          <span class="status-badge ${isReady ? "status-ready" : "status-habis"}">
+            <span class="status-dot"></span>${isReady ? "Ready" : "Habis"}
+          </span>
           ${product.bestSeller ? `<span class="bestseller-badge">🔥 Best Seller</span>` : ""}
           <div class="brand-icon-tile has-logo">
             <img src="${escapeHtml(logoSrc)}" alt="Logo ${escapeHtml(product.name)}" class="app-logo-img" loading="lazy" />
@@ -468,16 +479,19 @@
         <div class="product-body">
           <h3 class="product-name">${escapeHtml(product.name)}</h3>
           <div class="product-meta-row">
-            <span>${escapeHtml(product.category)}</span>
-            <span>Terjual ${product.sold}</span>
+            <span class="cat-dot-label">${escapeHtml(product.category)}</span>
+            <span class="sold-pill">★ 4.9 · ${product.sold}</span>
           </div>
           <div class="product-variants">
             ${visibleGroups.map((g) => `<span class="variant-chip">${escapeHtml(g)}</span>`).join("")}
-            ${extraCount > 0 ? `<span class="variant-chip">+${extraCount}</span>` : ""}
+            ${extraCount > 0 ? `<span class="variant-chip variant-more">+${extraCount}</span>` : ""}
           </div>
           <div class="product-price-row">
-            <span class="price-label">Mulai</span>
-            <span class="price-value">${formatIDR(minPrice)}</span>
+            <div>
+              <span class="price-label">Mulai dari</span>
+              <div class="price-value">${formatIDR(minPrice)}</div>
+            </div>
+            <span class="card-arrow-btn" aria-hidden="true">→</span>
           </div>
         </div>
       </button>
@@ -487,12 +501,47 @@
   function renderCatalogView() {
     const filtered = getFilteredProducts();
     const readyCount = filtered.filter((p) => getProductTotalStock(p) > 0).length;
+    const quickPicks = PRODUCTS.filter((p) => ["netflix", "capcut", "claude", "chatgpt", "canva"].includes(p.id));
 
     return `
-      <div class="section-header">
+      <section class="catalog-spotlight">
+        <div class="spotlight-content">
+          <div class="spotlight-pills">
+            <span class="spot-badge spot-live"><span class="pulse-dot"></span> Online 24/7</span>
+            <span class="spot-badge">⚡ Proses 1–5 Menit</span>
+            <span class="spot-badge">🛡️ Garansi Penuh</span>
+          </div>
+          <h1 class="spotlight-title">Aplikasi Premium, Harga Hemat, <span>Langsung Aktif.</span></h1>
+          <p class="spotlight-desc">Pilih aplikasi favoritmu, bayar instan via <strong>QRIS STASY STORE</strong>, detail akun langsung masuk ke halaman Pesanan & WhatsApp.</p>
+          <div class="spotlight-quick-row">
+            <span class="quick-label">Populer:</span>
+            ${quickPicks
+              .map(
+                (qp) => `
+                <button type="button" class="quick-pick-chip" data-product-id="${escapeHtml(qp.id)}">
+                  <img src="${escapeHtml(getAppLogoPath(qp.id))}" alt="" />
+                  <span>${escapeHtml(qp.name.split(" ")[0])}</span>
+                </button>`
+              )
+              .join("")}
+          </div>
+        </div>
+        <div class="spotlight-side">
+          <div class="spot-stat-card">
+            <div class="spot-stat-num">4.9 ★</div>
+            <div class="spot-stat-txt">3.400+ Order Sukses</div>
+          </div>
+          <div class="spot-stat-card">
+            <div class="spot-stat-num">QRIS</div>
+            <div class="spot-stat-txt">GoPay · DANA · OVO · Bank</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="section-header" style="margin-bottom:14px">
         <div>
-          <h1 class="section-title">katalog produk</h1>
-          <p class="section-subtitle">Klik produk untuk memilih paket, durasi, dan pembayaran via QRIS / WhatsApp.</p>
+          <h2 class="section-title">katalog produk</h2>
+          <p class="section-subtitle">Klik produk untuk melihat pilihan paket, durasi, & stok real-time.</p>
         </div>
       </div>
 
@@ -513,11 +562,18 @@
             />
             ${state.search ? `<button class="search-clear" id="clearSearchBtn" aria-label="Hapus pencarian">&times;</button>` : ""}
           </div>
-          <select class="sort-select" id="catalogSortSelect" aria-label="Urutkan produk">
-            <option value="popular" ${state.sort === "popular" ? "selected" : ""}>Terlaris</option>
-            <option value="ready" ${state.sort === "ready" ? "selected" : ""}>Ready Dulu</option>
-            <option value="cheapest" ${state.sort === "cheapest" ? "selected" : ""}>Termurah</option>
-          </select>
+          <div class="sort-pills" role="group" aria-label="Urutkan produk">
+            ${[
+              ["popular", "Terlaris"],
+              ["ready", "Ready"],
+              ["cheapest", "Termurah"]
+            ]
+              .map(
+                ([val, label]) =>
+                  `<button type="button" class="sort-chip ${state.sort === val ? "active" : ""}" data-sort-val="${val}">${label}</button>`
+              )
+              .join("")}
+          </div>
         </div>
 
         <div class="category-pills" role="tablist" aria-label="Filter kategori">
@@ -529,20 +585,20 @@
               aria-selected="${state.category === cat}"
               class="cat-pill ${state.category === cat ? "active" : ""}"
               data-category="${escapeHtml(cat)}"
-            >${escapeHtml(cat)}</button>`
+            ><span class="cat-pill-ico" aria-hidden="true">${CATEGORY_ICONS[cat] || ""}</span>${escapeHtml(cat)}</button>`
           ).join("")}
         </div>
       </div>
 
       <div class="catalog-meta">
-        <span>Menampilkan <strong>${filtered.length}</strong> produk (${readyCount} ready)</span>
+        <span>Menampilkan <strong>${filtered.length}</strong> produk · <strong style="color:var(--mint-text)">${readyCount} ready</strong></span>
         <span>Pembayaran: QRIS · WhatsApp</span>
       </div>
 
       <div id="catalogGridWrap">
         ${
           filtered.length
-            ? `<div class="product-grid">${filtered.map(renderProductCard).join("")}</div>`
+            ? `<div class="product-grid">${filtered.map((p, i) => renderProductCard(p, i)).join("")}</div>`
             : `<div class="empty-state">
                 <h3>Produk tidak ditemukan</h3>
                 <p>Coba kata kunci lain atau pilih kategori "Semua".</p>
@@ -558,12 +614,12 @@
     const readyCount = filtered.filter((p) => getProductTotalStock(p) > 0).length;
     const meta = document.querySelector(".catalog-meta");
     if (meta) {
-      meta.innerHTML = `<span>Menampilkan <strong>${filtered.length}</strong> produk (${readyCount} ready)</span><span>Pembayaran: QRIS · WhatsApp</span>`;
+      meta.innerHTML = `<span>Menampilkan <strong>${filtered.length}</strong> produk · <strong style="color:var(--mint-text)">${readyCount} ready</strong></span><span>Pembayaran: QRIS · WhatsApp</span>`;
     }
     const wrap = document.getElementById("catalogGridWrap");
     if (!wrap) return;
     wrap.innerHTML = filtered.length
-      ? `<div class="product-grid">${filtered.map(renderProductCard).join("")}</div>`
+      ? `<div class="product-grid">${filtered.map((p, i) => renderProductCard(p, i)).join("")}</div>`
       : `<div class="empty-state">
           <h3>Produk tidak ditemukan</h3>
           <p>Coba kata kunci lain atau pilih kategori "Semua".</p>
@@ -603,13 +659,15 @@
       });
     }
 
-    const sortSelect = document.getElementById("catalogSortSelect");
-    if (sortSelect) {
-      sortSelect.addEventListener("change", (e) => {
-        state.sort = e.target.value;
+    document.querySelectorAll("[data-sort-val]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.sort = btn.getAttribute("data-sort-val");
+        document.querySelectorAll("[data-sort-val]").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-sort-val") === state.sort);
+        });
         updateCatalogGridOnly();
       });
-    }
+    });
 
     document.querySelectorAll("[data-category]").forEach((btn) => {
       btn.addEventListener("click", () => {
