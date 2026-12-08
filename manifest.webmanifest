@@ -1,0 +1,17 @@
+{
+  "name": "STASY STORE — Aplikasi Premium & Produk Digital",
+  "short_name": "STASY STORE",
+  "description": "Toko aplikasi premium & produk digital bergaransi. Proses cepat 1–5 menit, pembayaran QRIS & WhatsApp.",
+  "start_url": "./#/3",
+  "display": "standalone",
+  "background_color": "#070911",
+  "theme_color": "#070911",
+  "icons": [
+    {
+      "src": "assets/stasy-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

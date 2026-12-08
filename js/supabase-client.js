@@ -222,6 +222,115 @@ window.StasyBackend = (() => {
     if (error) throw error;
   }
 
+  // ---------------- VOUCHERS ----------------
+  async function validateVoucher(code) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const clean = String(code || "").trim().toUpperCase();
+    if (!clean) return null;
+    const { data, error } = await sb
+      .from("vouchers")
+      .select("*")
+      .eq("code", clean)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  async function incrementVoucherUsage(code) {
+    const sb = getClient();
+    if (!sb || !code) return;
+    await sb.rpc("increment_voucher_usage", { v_code: code });
+  }
+
+  async function fetchAllVouchers() {
+    const sb = getClient();
+    if (!sb) return [];
+    const { data, error } = await sb.from("vouchers").select("*").order("created_at", { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function upsertVoucher(voucher) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { data, error } = await sb
+      .from("vouchers")
+      .upsert(
+        {
+          code: String(voucher.code).trim().toUpperCase(),
+          discount_type: voucher.discount_type,
+          discount_value: Number(voucher.discount_value),
+          min_order: Number(voucher.min_order || 0),
+          max_uses: Number(voucher.max_uses || 100),
+          is_active: voucher.is_active !== false
+        },
+        { onConflict: "code" }
+      )
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function toggleVoucher(code, isActive) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { error } = await sb.from("vouchers").update({ is_active: Boolean(isActive) }).eq("code", code);
+    if (error) throw error;
+  }
+
+  async function deleteVoucher(code) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { error } = await sb.from("vouchers").delete().eq("code", code);
+    if (error) throw error;
+  }
+
+  // ---------------- REVIEWS (REAL CUSTOMER TESTIMONIALS) ----------------
+  async function fetchPublicReviews() {
+    const sb = getClient();
+    if (!sb) return [];
+    const { data, error } = await sb
+      .from("reviews")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(40);
+    if (error) {
+      console.warn("fetchPublicReviews:", error.message);
+      return [];
+    }
+    return data || [];
+  }
+
+  async function submitReview(payload) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { data, error } = await sb.from("reviews").insert(payload).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function replyReview(reviewId, replyText) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { error } = await sb.from("reviews").update({ admin_reply: replyText }).eq("id", reviewId);
+    if (error) throw error;
+  }
+
+  // ---------------- LIVE PUBLIC LEADERBOARD RPC ----------------
+  async function fetchLiveLeaderboard(periodDays = 30) {
+    const sb = getClient();
+    if (!sb) return [];
+    const { data, error } = await sb.rpc("get_public_leaderboard", { period_days: periodDays });
+    if (error) {
+      console.warn("fetchLiveLeaderboard:", error.message);
+      return [];
+    }
+    return data || [];
+  }
+
   return {
     isConfigured,
     getClient,
@@ -239,6 +348,16 @@ window.StasyBackend = (() => {
     fetchInventory,
     addInventoryItems,
     markInventoryDelivered,
-    deleteInventoryItem
+    deleteInventoryItem,
+    validateVoucher,
+    incrementVoucherUsage,
+    fetchAllVouchers,
+    upsertVoucher,
+    toggleVoucher,
+    deleteVoucher,
+    fetchPublicReviews,
+    submitReview,
+    replyReview,
+    fetchLiveLeaderboard
   };
 })();

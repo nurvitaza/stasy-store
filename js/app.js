@@ -36,12 +36,21 @@
     authProfile: null,
     isAdmin: false,
     authModalTab: "login", // 'login' | 'register'
-    adminTab: "orders", // 'orders' | 'vault' | 'catalog'
+    adminTab: "orders", // 'orders' | 'vault' | 'catalog' | 'vouchers' | 'reviews'
     adminOrderFilter: "all",
     adminVaultFilter: "available",
     adminOrders: [],
     adminInventory: [],
-    adminLoading: false
+    adminVouchers: [],
+    adminLoading: false,
+    // v2 Checkout Voucher & Proof state
+    voucherInput: "",
+    appliedVoucher: null,
+    paymentProofDataUrl: "",
+    // v2 Live Cloud Reviews & Leaderboard
+    cloudReviews: [],
+    liveLeaderboard: {},
+    liveLeaderboardLoaded: {}
   };
 
   // =========================================================
@@ -113,6 +122,58 @@
   function buildWhatsAppUrl(number, message) {
     const cleanNum = String(number || CFG.whatsappNumber).replace(/[^\d]/g, "");
     return `https://wa.me/${cleanNum}?text=${encodeURIComponent(message)}`;
+  }
+
+  function compressImageToDataUrl(file, maxDim = 920, quality = 0.72) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("File bukan gambar yang valid."));
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function openProofLightbox(src) {
+    if (!src) return;
+    const existing = document.getElementById("proofLightbox");
+    if (existing) existing.remove();
+    const box = document.createElement("div");
+    box.id = "proofLightbox";
+    box.className = "proof-lightbox";
+    box.innerHTML = `<img src="${escapeHtml(src)}" alt="Bukti Transfer QRIS" />`;
+    box.addEventListener("click", () => box.remove());
+    document.body.appendChild(box);
+  }
+
+  function computeVoucherDiscount(subtotal, voucher) {
+    if (!voucher) return 0;
+    if (subtotal < Number(voucher.min_order || 0)) return 0;
+    if (voucher.discount_type === "percent") {
+      return Math.min(subtotal, Math.round((subtotal * Number(voucher.discount_value || 0)) / 100));
+    }
+    return Math.min(subtotal, Number(voucher.discount_value || 0));
   }
 
   // =========================================================
@@ -307,6 +368,9 @@
     if (state.route === "admin" && state.isAdmin && SB.isConfigured()) {
       loadAdminData();
     }
+    if (state.route === "5" && SB.isConfigured()) {
+      loadLiveLeaderboardForTab(state.leaderboardTab);
+    }
     if (scrollTop) window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -350,13 +414,27 @@
   // =========================================================
   // View 1: Beranda (#/1) — Dark Luxury 2-Column Hero + 3D Showcase
   // =========================================================
+  function getMergedReviews() {
+    const cloudMapped = (state.cloudReviews || []).map((r) => ({
+      name: r.buyer_name,
+      product: r.product_label,
+      rating: Number(r.rating || 5),
+      date: new Date(r.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+      comment: r.comment,
+      reply: r.admin_reply || "",
+      isCloud: true
+    }));
+    return [...cloudMapped, ...window.STORE_REVIEWS];
+  }
+
   function renderHomeView() {
     const bestSellers = PRODUCTS.filter((p) => p.bestSeller || p.sold >= 160).slice(0, 5);
     const showcaseApps = PRODUCTS.filter((p) => ["netflix", "capcut", "claude", "chatgpt"].includes(p.id));
+    const allReviews = getMergedReviews();
     const reviewsPerPage = 4;
-    const totalPages = Math.ceil(window.STORE_REVIEWS.length / reviewsPerPage);
+    const totalPages = Math.ceil(allReviews.length / reviewsPerPage);
     const startIdx = (state.reviewPage - 1) * reviewsPerPage;
-    const pageReviews = window.STORE_REVIEWS.slice(startIdx, startIdx + reviewsPerPage);
+    const pageReviews = allReviews.slice(startIdx, startIdx + reviewsPerPage);
 
     return `
       <section class="hero-luxury">
@@ -451,7 +529,7 @@
 
       <section class="sub-section">
         <div class="sub-section-head">
-          <h3>Testimoni Pembeli (${window.STORE_REVIEWS.length})</h3>
+          <h3>Testimoni Pembeli (${allReviews.length})</h3>
           <span style="font-size:0.8rem;color:var(--mint-text);font-weight:700">✓ Terverifikasi</span>
         </div>
         <div class="reviews-grid">
@@ -461,7 +539,7 @@
               <article class="review-card">
                 <div class="review-top">
                   <div>
-                    <div class="review-name">${escapeHtml(r.name)}</div>
+                    <div class="review-name">${escapeHtml(r.name)} ${r.isCloud ? `<span class="order-status-pill st-completed" style="margin-left:5px;font-size:0.64rem">Pembeli Asli</span>` : ""}</div>
                     <div class="review-product">${escapeHtml(r.product)}</div>
                   </div>
                   <div style="text-align:right">
@@ -470,7 +548,7 @@
                   </div>
                 </div>
                 <p class="review-text">${escapeHtml(r.comment)}</p>
-                <div class="review-reply"><strong>Balasan ${escapeHtml(CFG.storeName)}:</strong> ${escapeHtml(r.reply)}</div>
+                ${r.reply ? `<div class="review-reply"><strong>Balasan ${escapeHtml(CFG.storeName)}:</strong> ${escapeHtml(r.reply)}</div>` : ""}
               </article>`
             )
             .join("")}
@@ -957,11 +1035,32 @@
   }
 
   // =========================================================
-  // View 5: Leaderboard (#/5)
+  // View 5: Leaderboard (#/5) — Live Supabase RPC + Fallback
   // =========================================================
+  const LB_PERIOD_DAYS = { Harian: 1, Mingguan: 7, Bulanan: 30, Tahunan: 365 };
+
+  async function loadLiveLeaderboardForTab(tab) {
+    if (!SB.isConfigured()) return;
+    const days = LB_PERIOD_DAYS[tab] || 30;
+    const rows = await SB.fetchLiveLeaderboard(days);
+    state.liveLeaderboard[tab] = rows.map((r, i) => ({
+      rank: i + 1,
+      name: r.masked_name,
+      orders: Number(r.total_orders || 0),
+      spend: Number(r.total_spend || 0),
+      badge: i === 0 ? "Top Buyer" : Number(r.total_orders) >= 5 ? "VIP" : "Member"
+    }));
+    state.liveLeaderboardLoaded[tab] = true;
+    if (state.route === "5" && state.leaderboardTab === tab) {
+      renderCurrentView();
+    }
+  }
+
   function renderLeaderboardView() {
     const tabs = Object.keys(window.STORE_LEADERBOARD);
-    const rows = window.STORE_LEADERBOARD[state.leaderboardTab] || [];
+    const liveRows = state.liveLeaderboard[state.leaderboardTab] || [];
+    const usingLive = liveRows.length > 0;
+    const rows = usingLive ? liveRows : window.STORE_LEADERBOARD[state.leaderboardTab] || [];
     const top3 = rows.slice(0, 3);
     const rest = rows.slice(3);
 
@@ -971,6 +1070,7 @@
           <h1 class="section-title">leaderboard pembeli</h1>
           <p class="section-subtitle">Apresiasi pelanggan & reseller teraktif di ${escapeHtml(CFG.storeName)}.</p>
         </div>
+        <span class="freshness-pill">${usingLive ? "⚡ Live dari Transaksi Asli" : "🏆 Top Member"}</span>
       </div>
 
       <div class="tab-pills">
@@ -1021,6 +1121,9 @@
       btn.addEventListener("click", () => {
         state.leaderboardTab = btn.getAttribute("data-lb-tab");
         renderCurrentView();
+        if (SB.isConfigured() && !state.liveLeaderboardLoaded[state.leaderboardTab]) {
+          loadLiveLeaderboardForTab(state.leaderboardTab);
+        }
       });
     });
   }
@@ -1159,6 +1262,17 @@
       </div>
 
       <p style="margin:0 0 10px;font-size:0.86rem;color:var(--text-muted)">${escapeHtml(product.description)}</p>
+
+      ${
+        Array.isArray(product.terms) && product.terms.length
+          ? `<details class="product-terms-box" open>
+              <summary>📋 Syarat & Ketentuan ${escapeHtml(product.name)}</summary>
+              <ul>
+                ${product.terms.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
+              </ul>
+            </details>`
+          : ""
+      }
 
       ${groups
         .map((groupName) => {
@@ -1422,6 +1536,9 @@
 
   function openCheckoutModal(items, isFromCart) {
     state.checkoutItems = items;
+    state.voucherInput = "";
+    state.appliedVoucher = null;
+    state.paymentProofDataUrl = "";
     checkoutFromCart = isFromCart;
     activeOrderId = generateOrderId();
     renderCheckoutModal();
@@ -1461,7 +1578,9 @@
 
   function renderCheckoutModal() {
     const items = state.checkoutItems;
-    const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+    const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+    const discountAmount = computeVoucherDiscount(subtotal, state.appliedVoucher);
+    const total = Math.max(0, subtotal - discountAmount);
     const isQris = state.checkoutTab === "qris";
 
     const container = document.getElementById("checkoutModalContent");
@@ -1488,6 +1607,18 @@
           )
           .join("")}
       </div>
+
+      ${
+        state.appliedVoucher
+          ? `<div class="voucher-applied-pill">
+              <span>🎟️ Voucher <strong>${escapeHtml(state.appliedVoucher.code)}</strong> (−${formatIDR(discountAmount)})</span>
+              <button type="button" class="text-btn text-danger" id="removeVoucherBtn">Hapus</button>
+            </div>`
+          : `<div class="voucher-row">
+              <input class="input-control" id="coVoucherInput" value="${escapeHtml(state.voucherInput)}" placeholder="Punya kode voucher? (misal: STASY10)" style="text-transform:uppercase" />
+              <button type="button" class="btn-pill btn-outline" id="applyVoucherBtn" style="height:40px">Pakai</button>
+            </div>`
+      }
 
       ${
         SB.isConfigured() && !state.authUser
@@ -1538,12 +1669,27 @@
                     : ""
                 }
               </div>
-              <p style="margin:10px 0 0;font-size:0.76rem;color:var(--text-muted)">
-                Scan QRIS di atas dengan e-wallet / m-Banking, lalu klik tombol di bawah untuk kirim bukti bayar ke WhatsApp admin.
-              </p>
+
+              <div class="proof-upload-box">
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px">
+                  Upload screenshot bukti bayar QRIS (langsung masuk ke Dashboard Admin):
+                </div>
+                <label class="proof-upload-label" for="coProofFile">
+                  📷 ${state.paymentProofDataUrl ? "Ganti Bukti Bayar" : "Pilih Screenshot Bukti Bayar"}
+                </label>
+                <input type="file" id="coProofFile" accept="image/*" class="hidden" />
+                ${
+                  state.paymentProofDataUrl
+                    ? `<div class="proof-preview-wrap">
+                        <img src="${state.paymentProofDataUrl}" alt="Preview Bukti QRIS" class="proof-preview-img" id="coProofPreviewImg" />
+                        <button type="button" class="text-btn text-danger" id="coRemoveProofBtn">Hapus gambar</button>
+                      </div>`
+                    : ""
+                }
+              </div>
             </div>
             <button type="button" class="btn-pill btn-whatsapp" id="confirmOrderBtn" style="width:100%">
-              Konfirmasi Bayar QRIS via WhatsApp
+              Konfirmasi Bayar QRIS via WhatsApp (${formatIDR(total)})
             </button>`
           : `
             <div class="panel-card" style="margin-bottom:12px">
@@ -1562,6 +1708,92 @@
     const coLoginBtn = document.getElementById("coLoginPromptBtn");
     if (coLoginBtn) {
       coLoginBtn.addEventListener("click", () => openAuthModal("login"));
+    }
+
+    // Voucher input & apply
+    const voucherInput = document.getElementById("coVoucherInput");
+    if (voucherInput) {
+      voucherInput.addEventListener("input", (e) => {
+        state.voucherInput = e.target.value.toUpperCase();
+      });
+    }
+    const applyVoucherBtn = document.getElementById("applyVoucherBtn");
+    if (applyVoucherBtn) {
+      applyVoucherBtn.addEventListener("click", async () => {
+        const code = (state.voucherInput || "").trim().toUpperCase();
+        if (!code) {
+          showToast("Masukkan kode voucher terlebih dahulu.");
+          return;
+        }
+        applyVoucherBtn.disabled = true;
+        applyVoucherBtn.textContent = "Cek...";
+        try {
+          let found = null;
+          if (SB.isConfigured()) {
+            found = await SB.validateVoucher(code);
+          } else if (code === "STASY10") {
+            found = { code: "STASY10", discount_type: "percent", discount_value: 10, min_order: 15000, max_uses: 100, used_count: 0 };
+          }
+          if (!found) {
+            showToast("Kode voucher tidak ditemukan atau tidak aktif.");
+            renderCheckoutModal();
+            return;
+          }
+          if (Number(found.used_count || 0) >= Number(found.max_uses || 1)) {
+            showToast("Kuota voucher ini sudah habis.");
+            renderCheckoutModal();
+            return;
+          }
+          if (subtotal < Number(found.min_order || 0)) {
+            showToast(`Minimal belanja ${formatIDR(found.min_order)} untuk voucher ${found.code}.`);
+            renderCheckoutModal();
+            return;
+          }
+          state.appliedVoucher = found;
+          showToast(`Voucher ${found.code} berhasil dipakai!`);
+          renderCheckoutModal();
+        } catch (err) {
+          showToast("Gagal cek voucher: " + err.message);
+          renderCheckoutModal();
+        }
+      });
+    }
+
+    const removeVoucherBtn = document.getElementById("removeVoucherBtn");
+    if (removeVoucherBtn) {
+      removeVoucherBtn.addEventListener("click", () => {
+        state.appliedVoucher = null;
+        state.voucherInput = "";
+        renderCheckoutModal();
+      });
+    }
+
+    // Payment proof upload & compression
+    const proofFileInput = document.getElementById("coProofFile");
+    if (proofFileInput) {
+      proofFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          showToast("Mengompres bukti bayar...");
+          state.paymentProofDataUrl = await compressImageToDataUrl(file, 920, 0.72);
+          showToast("Bukti bayar siap dikirim!");
+          renderCheckoutModal();
+        } catch (err) {
+          showToast(err.message || "Gagal memproses gambar.");
+        }
+      });
+    }
+    const proofPreview = document.getElementById("coProofPreviewImg");
+    if (proofPreview) {
+      proofPreview.addEventListener("click", () => openProofLightbox(state.paymentProofDataUrl));
+    }
+    const removeProofBtn = document.getElementById("coRemoveProofBtn");
+    if (removeProofBtn) {
+      removeProofBtn.addEventListener("click", () => {
+        state.paymentProofDataUrl = "";
+        renderCheckoutModal();
+      });
     }
 
     document.getElementById("coBuyerName").addEventListener("input", (e) => {
@@ -1596,6 +1828,7 @@
       const name = state.buyerName.trim() || state.authProfile?.full_name || "Pelanggan";
       const contact = state.buyerContact.trim() || state.authUser?.email || "";
       const methodLabel = isQris ? "QRIS Statis (Sudah / Siap Transfer)" : "WhatsApp Direct";
+      const voucherCode = state.appliedVoucher?.code || "";
 
       const lines = [
         `Halo Admin *${CFG.storeName}*, saya mau order:`,
@@ -1604,6 +1837,8 @@
         `👤 *Nama*: ${name}`,
         contact ? `📧 *Email / Catatan*: ${contact}` : null,
         `💳 *Metode*: ${methodLabel}`,
+        voucherCode ? `🎟️ *Voucher*: ${voucherCode} (−${formatIDR(discountAmount)})` : null,
+        state.paymentProofDataUrl ? `📷 *Bukti Bayar*: Sudah di-upload di website` : null,
         ``,
         `📦 *Detail Pesanan*:`,
         ...items.map(
@@ -1631,8 +1866,14 @@
             payment_method: isQris ? "QRIS Statis" : "WhatsApp",
             items,
             total,
+            voucher_code: voucherCode,
+            discount_amount: discountAmount,
+            payment_proof: state.paymentProofDataUrl || "",
             status: "pending"
           });
+          if (voucherCode) {
+            await SB.incrementVoucherUsage(voucherCode);
+          }
         } catch (err) {
           console.warn("Cloud order save failed:", err.message);
         }
@@ -1646,6 +1887,8 @@
         method: isQris ? "QRIS Statis" : "WhatsApp",
         items,
         total,
+        voucher_code: voucherCode,
+        discount_amount: discountAmount,
         waUrl
       };
       state.orders.unshift(orderRecord);
@@ -1744,6 +1987,14 @@
                       ${items.map((i) => `${escapeHtml(i.productName)} (${escapeHtml(i.pkgLabel)}) ×${i.qty}`).join(", ")}
                     </div>
                     ${
+                      ord.voucher_code || ord.payment_proof
+                        ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+                            ${ord.voucher_code ? `<span class="variant-chip variant-more">🎟️ ${escapeHtml(ord.voucher_code)} (−${formatIDR(ord.discount_amount || 0)})</span>` : ""}
+                            ${ord.payment_proof ? `<span class="order-status-pill st-completed">📷 Bukti QRIS terkirim</span>` : ""}
+                          </div>`
+                        : ""
+                    }
+                    ${
                       ord.delivered_account
                         ? `<div class="delivered-vault-box">
                             <div class="delivered-vault-head">
@@ -1754,6 +2005,20 @@
                             ${ord.admin_note ? `<div style="margin-top:6px;font-size:0.74rem;color:#cbd5e1">Catatan admin: ${escapeHtml(ord.admin_note)}</div>` : ""}
                           </div>`
                         : ""
+                    }
+                    ${
+                      isCloud && ord.status === "completed" && !state.cloudReviews.some((r) => r.order_id === ord.id)
+                        ? `<div class="review-write-box" data-rev-box="${ord.id}">
+                            <div style="font-size:0.78rem;font-weight:700;color:#fdba74">⭐ Pesanan selesai! Tulis testimoni kamu:</div>
+                            <div class="star-picker" data-star-picker="${ord.id}" data-rating="5">
+                              ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star-pick-btn active" data-star-val="${n}">★</button>`).join("")}
+                            </div>
+                            <textarea class="input-control" rows="2" data-rev-comment="${ord.id}" placeholder="Ceritakan pengalaman belanja di ${escapeHtml(CFG.storeName)}..."></textarea>
+                            <button type="button" class="btn-mini" style="margin-top:8px" data-rev-submit="${ord.id}" data-rev-prod="${escapeHtml(items[0] ? `${items[0].productName} · ${items[0].pkgLabel}` : CFG.storeName)}">Kirim Testimoni</button>
+                          </div>`
+                        : isCloud && ord.status === "completed"
+                          ? `<div style="margin-top:8px;font-size:0.75rem;color:var(--mint-text);font-weight:700">✓ Kamu sudah menulis testimoni untuk pesanan ini</div>`
+                          : ""
                     }
                     ${
                       ord.waUrl
@@ -1784,6 +2049,53 @@
           showToast("Detail akun berhasil disalin!");
         } catch {
           showToast("Silakan blok & salin manual detail akun di kotak hitam.");
+        }
+      });
+    });
+
+    // Interactive star picker & submit real review
+    container.querySelectorAll("[data-star-picker]").forEach((picker) => {
+      picker.querySelectorAll("[data-star-val]").forEach((starBtn) => {
+        starBtn.addEventListener("click", () => {
+          const val = Number(starBtn.getAttribute("data-star-val"));
+          picker.setAttribute("data-rating", String(val));
+          picker.querySelectorAll("[data-star-val]").forEach((b) => {
+            b.classList.toggle("active", Number(b.getAttribute("data-star-val")) <= val);
+          });
+        });
+      });
+    });
+
+    container.querySelectorAll("[data-rev-submit]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const orderId = btn.getAttribute("data-rev-submit");
+        const prodLabel = btn.getAttribute("data-rev-prod") || CFG.storeName;
+        const picker = container.querySelector(`[data-star-picker="${orderId}"]`);
+        const rating = Number(picker?.getAttribute("data-rating") || 5);
+        const comment = container.querySelector(`[data-rev-comment="${orderId}"]`)?.value.trim() || "";
+        if (comment.length < 4) {
+          showToast("Tulis ulasan minimal beberapa kata ya!");
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = "Mengirim...";
+        try {
+          await SB.submitReview({
+            order_id: orderId,
+            user_id: state.authUser.id,
+            buyer_name: state.authProfile?.full_name || state.authUser.email?.split("@")[0] || "Pembeli",
+            product_label: prodLabel,
+            rating,
+            comment
+          });
+          state.cloudReviews = await SB.fetchPublicReviews();
+          showToast("Terima kasih! Testimoni kamu langsung tampil di Beranda.");
+          renderOrdersModal();
+          if (state.route === "1") renderCurrentView();
+        } catch (err) {
+          showToast("Gagal kirim testimoni: " + err.message);
+          btn.disabled = false;
+          btn.textContent = "Kirim Testimoni";
         }
       });
     });
@@ -1999,15 +2311,65 @@
     state.adminLoading = true;
     renderCurrentView();
     try {
-      const [orders, inventory] = await Promise.all([SB.fetchAllOrders(), SB.fetchInventory()]);
+      const [orders, inventory, vouchers, reviews] = await Promise.all([
+        SB.fetchAllOrders(),
+        SB.fetchInventory(),
+        SB.fetchAllVouchers().catch(() => []),
+        SB.fetchPublicReviews().catch(() => [])
+      ]);
       state.adminOrders = orders;
       state.adminInventory = inventory;
+      state.adminVouchers = vouchers;
+      state.cloudReviews = reviews;
     } catch (err) {
       showToast("Gagal memuat data admin: " + err.message);
     } finally {
       state.adminLoading = false;
       if (state.route === "admin") renderCurrentView();
     }
+  }
+
+  async function syncVaultStockToCatalog(targetPkgIds = null) {
+    // Count available accounts per pkg_id from latest inventory
+    const freshInv = await SB.fetchInventory();
+    state.adminInventory = freshInv;
+
+    const counts = new Map();
+    const touchedPkgs = new Set();
+    freshInv.forEach((item) => {
+      touchedPkgs.add(item.pkg_id);
+      if (item.status === "available") {
+        counts.set(item.pkg_id, (counts.get(item.pkg_id) || 0) + 1);
+      }
+    });
+
+    const pkgIdsToSync = targetPkgIds ? [...new Set(targetPkgIds)] : [...touchedPkgs];
+    let updatedCount = 0;
+
+    for (const pkgId of pkgIdsToSync) {
+      let matchedProd = null;
+      let matchedPkg = null;
+      for (const p of PRODUCTS) {
+        const found = p.packages.find((x) => x.id === pkgId);
+        if (found) {
+          matchedProd = p;
+          matchedPkg = found;
+          break;
+        }
+      }
+      if (!matchedProd || !matchedPkg) continue;
+      const avail = counts.get(pkgId) || 0;
+      await SB.upsertCatalogOverride({
+        pkgId: matchedPkg.id,
+        productId: matchedProd.id,
+        price: matchedPkg.price,
+        stock: avail,
+        isActive: avail > 0
+      });
+      matchedPkg.stock = avail;
+      updatedCount += 1;
+    }
+    return updatedCount;
   }
 
   function renderAdminView() {
@@ -2077,15 +2439,19 @@
       </div>
 
       <div class="tab-pills">
-        <button class="tab-pill ${state.adminTab === "orders" ? "active" : ""}" data-admin-tab="orders">Pesanan Masuk (${totalOrders})</button>
+        <button class="tab-pill ${state.adminTab === "orders" ? "active" : ""}" data-admin-tab="orders">Pesanan (${totalOrders})</button>
         <button class="tab-pill ${state.adminTab === "vault" ? "active" : ""}" data-admin-tab="vault">Gudang Akun (${availableVault})</button>
         <button class="tab-pill ${state.adminTab === "catalog" ? "active" : ""}" data-admin-tab="catalog">Produk & Harga</button>
+        <button class="tab-pill ${state.adminTab === "vouchers" ? "active" : ""}" data-admin-tab="vouchers">Voucher (${state.adminVouchers.length})</button>
+        <button class="tab-pill ${state.adminTab === "reviews" ? "active" : ""}" data-admin-tab="reviews">Testimoni (${state.cloudReviews.length})</button>
       </div>
 
       ${state.adminLoading ? `<div class="empty-state"><p>Memuat data dari Supabase...</p></div>` : ""}
       ${!state.adminLoading && state.adminTab === "orders" ? renderAdminOrdersTab() : ""}
       ${!state.adminLoading && state.adminTab === "vault" ? renderAdminVaultTab() : ""}
       ${!state.adminLoading && state.adminTab === "catalog" ? renderAdminCatalogTab() : ""}
+      ${!state.adminLoading && state.adminTab === "vouchers" ? renderAdminVouchersTab() : ""}
+      ${!state.adminLoading && state.adminTab === "reviews" ? renderAdminReviewsTab() : ""}
     `;
   }
 
@@ -2152,7 +2518,25 @@
                               `<div>• <strong>${escapeHtml(it.productName)}</strong> (${escapeHtml(it.pkgLabel)}) × ${it.qty}${it.note ? ` — <em>${escapeHtml(it.note)}</em>` : ""}</div>`
                           )
                           .join("")}
+                        ${
+                          ord.voucher_code
+                            ? `<div style="margin-top:5px;color:#6ee7b7;font-weight:700">🎟️ Voucher: ${escapeHtml(ord.voucher_code)} (−${formatIDR(ord.discount_amount || 0)})</div>`
+                            : ""
+                        }
                       </div>
+
+                      ${
+                        ord.payment_proof
+                          ? `<div class="admin-proof-box">
+                              <img src="${escapeHtml(ord.payment_proof)}" alt="Bukti QRIS ${escapeHtml(ord.order_code)}" class="admin-proof-thumb" data-zoom-proof="${ord.id}" />
+                              <div>
+                                <strong style="font-size:0.82rem;color:#7dd3fc">📷 Bukti Transfer QRIS Terlampir</strong>
+                                <div style="font-size:0.74rem;color:var(--text-muted);margin:2px 0 6px">Klik gambar untuk perbesar & cek nominal transfer.</div>
+                                <button type="button" class="btn-mini" data-zoom-proof="${ord.id}">🔍 Lihat Full</button>
+                              </div>
+                            </div>`
+                          : ""
+                      }
 
                       <div class="admin-order-actions">
                         <div class="admin-inline-row">
@@ -2234,6 +2618,7 @@
           <button class="cat-pill ${state.adminVaultFilter === "delivered" ? "active" : ""}" data-av-filter="delivered">Sudah Dikirim</button>
           <button class="cat-pill ${state.adminVaultFilter === "all" ? "active" : ""}" data-av-filter="all">Semua</button>
         </div>
+        <button type="button" class="btn-pill btn-outline" id="syncAllVaultStockBtn" style="height:36px;font-size:0.78rem">↻ Sinkronkan Stok ke Katalog</button>
       </div>
 
       ${
@@ -2295,6 +2680,103 @@
     `;
   }
 
+  function renderAdminVouchersTab() {
+    return `
+      <div class="panel-card" style="margin-bottom:16px">
+        <h3>+ Buat Voucher / Kupon Diskon Baru</h3>
+        <form class="form-stack" id="voucherAddForm">
+          <div class="admin-inline-row">
+            <div style="flex:1;min-width:150px">
+              <label class="field-label" for="vCodeInput">Kode Voucher</label>
+              <input class="input-control" id="vCodeInput" required placeholder="Contoh: STASY15" style="text-transform:uppercase" />
+            </div>
+            <div style="flex:1;min-width:140px">
+              <label class="field-label" for="vTypeSelect">Tipe Diskon</label>
+              <select class="input-control" id="vTypeSelect">
+                <option value="percent">Persen (%)</option>
+                <option value="fixed">Nominal (Rp)</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:130px">
+              <label class="field-label" for="vValInput">Nilai Diskon</label>
+              <input type="number" class="input-control" id="vValInput" required min="1" placeholder="10 atau 5000" />
+            </div>
+          </div>
+          <div class="admin-inline-row">
+            <div style="flex:1;min-width:140px">
+              <label class="field-label" for="vMinInput">Min. Belanja (Rp)</label>
+              <input type="number" class="input-control" id="vMinInput" value="15000" min="0" />
+            </div>
+            <div style="flex:1;min-width:140px">
+              <label class="field-label" for="vMaxInput">Kuota Pemakaian</label>
+              <input type="number" class="input-control" id="vMaxInput" value="100" min="1" />
+            </div>
+            <button type="submit" class="btn-pill btn-primary-orange" style="align-self:flex-end;height:40px">Simpan Voucher</button>
+          </div>
+        </form>
+      </div>
+
+      ${
+        state.adminVouchers.length
+          ? `<div class="vault-list">
+              ${state.adminVouchers
+                .map(
+                  (v) => `
+                  <div class="vault-item">
+                    <div class="admin-order-top">
+                      <div>
+                        <strong style="font-size:1rem;color:#fdba74">${escapeHtml(v.code)}</strong>
+                        <span class="order-status-pill ${v.is_active ? "st-completed" : "st-cancelled"}" style="margin-left:6px">
+                          ${v.is_active ? "Aktif" : "Nonaktif"}
+                        </span>
+                        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px">
+                          Diskon: <strong>${v.discount_type === "percent" ? `${v.discount_value}%` : formatIDR(v.discount_value)}</strong>
+                          · Min. Belanja ${formatIDR(v.min_order)}
+                          · Dipakai ${v.used_count}/${v.max_uses}
+                        </div>
+                      </div>
+                      <div class="admin-inline-row">
+                        <button type="button" class="btn-mini" data-v-toggle="${escapeHtml(v.code)}" data-v-active="${v.is_active ? "0" : "1"}">
+                          ${v.is_active ? "Nonaktifkan" : "Aktifkan"}
+                        </button>
+                        <button type="button" class="btn-mini" style="background:var(--rose-text)" data-v-del="${escapeHtml(v.code)}">Hapus</button>
+                      </div>
+                    </div>
+                  </div>`
+                )
+                .join("")}
+            </div>`
+          : `<div class="empty-state"><h3>Belum ada voucher</h3><p>Buat kode promo pertamamu lewat form di atas (misal <code>STASY10</code>).</p></div>`
+      }
+    `;
+  }
+
+  function renderAdminReviewsTab() {
+    return state.cloudReviews.length
+      ? `<div class="vault-list">
+          ${state.cloudReviews
+            .map(
+              (r) => `
+              <div class="vault-item">
+                <div class="admin-order-top">
+                  <div>
+                    <strong>${escapeHtml(r.buyer_name)}</strong> · <span style="color:var(--sky);font-size:0.8rem">${escapeHtml(r.product_label)}</span>
+                    <div class="review-stars" style="margin-top:2px">${"★".repeat(r.rating)}</div>
+                  </div>
+                  <span style="font-size:0.74rem;color:var(--text-soft)">${new Date(r.created_at).toLocaleDateString("id-ID")}</span>
+                </div>
+                <p style="margin:0;font-size:0.85rem;color:#e2e8f0">${escapeHtml(r.comment)}</p>
+                <div class="admin-inline-row">
+                  <input class="input-control" style="flex:1" data-rev-reply-input="${r.id}" value="${escapeHtml(r.admin_reply || "")}" placeholder="Tulis balasan resmi ${escapeHtml(CFG.storeName)}..." />
+                  <button type="button" class="btn-mini" data-rev-reply-save="${r.id}">Balas</button>
+                </div>
+              </div>`
+            )
+            .join("")}
+        </div>`
+      : `<div class="empty-state"><h3>Belum ada testimoni pembeli di database</h3><p>Setelah pesanan ditandai <strong>Selesai</strong>, pembeli bisa langsung menulis testimoni dari menu <strong>Pesanan Saya</strong>.</p></div>`;
+  }
+
   function bindAdminEvents() {
     const gateBtn = document.getElementById("adminLoginGateBtn");
     if (gateBtn) gateBtn.addEventListener("click", () => openAuthModal("login"));
@@ -2352,9 +2834,13 @@
         try {
           await SB.updateOrder(orderId, { status, delivered_account, admin_note });
           if (pickedVaultId) {
+            const pickedItem = state.adminInventory.find((v) => v.id === pickedVaultId);
             await SB.markInventoryDelivered(pickedVaultId, orderId);
+            if (pickedItem?.pkg_id) {
+              await syncVaultStockToCatalog([pickedItem.pkg_id]);
+            }
           }
-          showToast("Pesanan berhasil diperbarui!");
+          showToast("Pesanan diperbarui & stok gudang disinkronkan!");
           await loadAdminData();
         } catch (err) {
           showToast("Gagal menyimpan: " + err.message);
@@ -2363,6 +2849,33 @@
         }
       });
     });
+
+    // Zoom uploaded payment proof
+    document.querySelectorAll("[data-zoom-proof]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const oid = el.getAttribute("data-zoom-proof");
+        const ord = state.adminOrders.find((o) => o.id === oid);
+        if (ord?.payment_proof) openProofLightbox(ord.payment_proof);
+      });
+    });
+
+    // Manual sync all vault stock to catalog
+    const syncAllBtn = document.getElementById("syncAllVaultStockBtn");
+    if (syncAllBtn) {
+      syncAllBtn.addEventListener("click", async () => {
+        syncAllBtn.disabled = true;
+        syncAllBtn.textContent = "Menyinkronkan...";
+        try {
+          const count = await syncVaultStockToCatalog(null);
+          showToast(`Berhasil sinkronkan stok ${count} paket dari Gudang ke Katalog!`);
+        } catch (err) {
+          showToast("Gagal sinkron stok: " + err.message);
+        } finally {
+          syncAllBtn.disabled = false;
+          syncAllBtn.textContent = "↻ Sinkronkan Stok ke Katalog";
+        }
+      });
+    }
 
     // Vault add form
     const prodSelect = document.getElementById("vaultProductSelect");
@@ -2405,7 +2918,8 @@
 
         try {
           await SB.addInventoryItems(rows);
-          showToast(`${rows.length} akun berhasil disimpan ke Gudang!`);
+          await syncVaultStockToCatalog([pkg.id]);
+          showToast(`${rows.length} akun disimpan & stok Katalog otomatis terupdate!`);
           await loadAdminData();
         } catch (err) {
           showToast("Gagal simpan ke Gudang: " + err.message);
@@ -2430,12 +2944,78 @@
     document.querySelectorAll("[data-vault-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-vault-del");
+        const item = state.adminInventory.find((v) => v.id === id);
         try {
           await SB.deleteInventoryItem(id);
-          showToast("Item dihapus dari Gudang.");
+          if (item?.pkg_id) await syncVaultStockToCatalog([item.pkg_id]);
+          showToast("Item dihapus & stok Katalog disinkronkan.");
           await loadAdminData();
         } catch (err) {
           showToast("Gagal hapus: " + err.message);
+        }
+      });
+    });
+
+    // Voucher management handlers
+    const voucherForm = document.getElementById("voucherAddForm");
+    if (voucherForm) {
+      voucherForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await SB.upsertVoucher({
+            code: document.getElementById("vCodeInput").value,
+            discount_type: document.getElementById("vTypeSelect").value,
+            discount_value: document.getElementById("vValInput").value,
+            min_order: document.getElementById("vMinInput").value,
+            max_uses: document.getElementById("vMaxInput").value,
+            is_active: true
+          });
+          showToast("Voucher berhasil disimpan!");
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal simpan voucher: " + err.message);
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-v-toggle]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const code = btn.getAttribute("data-v-toggle");
+        const nextActive = btn.getAttribute("data-v-active") === "1";
+        try {
+          await SB.toggleVoucher(code, nextActive);
+          showToast(`Voucher ${code} ${nextActive ? "diaktifkan" : "dinonaktifkan"}.`);
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal ubah status voucher: " + err.message);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-v-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const code = btn.getAttribute("data-v-del");
+        try {
+          await SB.deleteVoucher(code);
+          showToast(`Voucher ${code} dihapus.`);
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal hapus voucher: " + err.message);
+        }
+      });
+    });
+
+    // Admin reply to customer reviews
+    document.querySelectorAll("[data-rev-reply-save]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const revId = btn.getAttribute("data-rev-reply-save");
+        const replyText = document.querySelector(`[data-rev-reply-input="${revId}"]`)?.value.trim() || "";
+        try {
+          await SB.replyReview(revId, replyText);
+          showToast("Balasan testimoni tersimpan!");
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal simpan balasan: " + err.message);
         }
       });
     });
@@ -2658,7 +3238,14 @@
 
   (async function bootBackend() {
     if (!SB.isConfigured()) return;
-    await Promise.all([refreshAuthSession(), syncCatalogOverridesFromCloud()]);
+    const [, , cloudRevs] = await Promise.all([
+      refreshAuthSession(),
+      syncCatalogOverridesFromCloud(),
+      SB.fetchPublicReviews().catch(() => [])
+    ]);
+    state.cloudReviews = cloudRevs || [];
+    if (state.route === "1") renderCurrentView();
+    if (state.route === "5") loadLiveLeaderboardForTab(state.leaderboardTab);
     if (state.route === "admin" && state.isAdmin) {
       loadAdminData();
     }
