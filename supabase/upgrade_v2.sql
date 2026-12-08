@@ -137,3 +137,56 @@ as $$
   order by total_spend desc, total_orders desc
   limit 10;
 $$;
+
+-- 5. Tabel FLASH_BUNDLES (Kelola paket Flash Sale langsung dari Dashboard Admin)
+create table if not exists public.flash_bundles (
+  id text primary key,
+  badge text not null default 'Promo',
+  title text not null,
+  subtitle text not null,
+  app_1 text not null default 'netflix',
+  app_2 text not null default 'viu',
+  original_price integer not null check (original_price >= 0),
+  price integer not null check (price >= 0),
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.flash_bundles enable row level security;
+
+drop policy if exists "flash_bundles_public_read" on public.flash_bundles;
+create policy "flash_bundles_public_read" on public.flash_bundles
+  for select using (true);
+
+drop policy if exists "flash_bundles_admin_write" on public.flash_bundles;
+create policy "flash_bundles_admin_write" on public.flash_bundles
+  for all using (public.is_admin()) with check (public.is_admin());
+
+insert into public.flash_bundles (id, badge, title, subtitle, app_1, app_2, original_price, price, is_active, sort_order)
+values
+  ('bundle-nonton-marathon', 'Hemat Rp9.000', 'Paket Marathon Drakor & Film', 'Netflix 1P2U (30 Hari) + Viu Antilimit (30 Hari)', 'netflix', 'viu', 56000, 47000, true, 1),
+  ('bundle-ai-pro', 'Hemat Rp9.000', 'Paket Produktif AI', 'Claude AI Pro 5U (7 Hari) + ChatGPT Plus Sharing (7 Hari)', 'claude', 'chatgpt', 81000, 72000, true, 2),
+  ('bundle-kreator', 'Best Value', 'Paket Kreator Konten', 'CapCut Pro Sharing 2U (30 Hari) + Canva Pro (1 Bulan)', 'capcut', 'canva', 36000, 31000, true, 3)
+on conflict (id) do nothing;
+
+-- 6. Tabel SITE_SETTINGS (Kelola Running Text Marquee & Notifikasi Lonceng dari Admin)
+create table if not exists public.site_settings (
+  key text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.site_settings enable row level security;
+
+drop policy if exists "site_settings_public_read" on public.site_settings;
+create policy "site_settings_public_read" on public.site_settings
+  for select using (true);
+
+drop policy if exists "site_settings_admin_write" on public.site_settings;
+create policy "site_settings_admin_write" on public.site_settings
+  for all using (public.is_admin()) with check (public.is_admin());
+
+-- 7. Kolom EXPIRES_AT pada orders (Pelacak Masa Aktif & Pengingat Perpanjangan)
+alter table public.orders
+  add column if not exists expires_at timestamptz null;

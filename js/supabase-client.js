@@ -341,6 +341,100 @@ window.StasyBackend = (() => {
     return data || [];
   }
 
+  // ---------------- FLASH SALE BUNDLES ----------------
+  async function fetchFlashBundles() {
+    const sb = getClient();
+    if (!sb) return null;
+    const { data, error } = await sb
+      .from("flash_bundles")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("updated_at", { ascending: false });
+    if (error) {
+      console.warn("fetchFlashBundles:", error.message);
+      return null;
+    }
+    return data || [];
+  }
+
+  async function upsertFlashBundle(bundle) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const id =
+      bundle.id ||
+      "bundle-" +
+        String(bundle.title || "promo")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "") +
+        "-" +
+        Math.floor(100 + Math.random() * 900);
+    const { data, error } = await sb
+      .from("flash_bundles")
+      .upsert(
+        {
+          id,
+          badge: String(bundle.badge || "Promo").trim(),
+          title: String(bundle.title || "").trim(),
+          subtitle: String(bundle.subtitle || "").trim(),
+          app_1: bundle.app_1 || "netflix",
+          app_2: bundle.app_2 || "viu",
+          original_price: Number(bundle.original_price || 0),
+          price: Number(bundle.price || 0),
+          is_active: bundle.is_active !== false,
+          sort_order: Number(bundle.sort_order || 0),
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "id" }
+      )
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function toggleFlashBundle(id, isActive) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { error } = await sb
+      .from("flash_bundles")
+      .update({ is_active: Boolean(isActive), updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (error) throw error;
+  }
+
+  async function deleteFlashBundle(id) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { error } = await sb.from("flash_bundles").delete().eq("id", id);
+    if (error) throw error;
+  }
+
+  // ---------------- SITE SETTINGS (MARQUEE & NOTIFICATIONS) ----------------
+  async function fetchSiteSettings() {
+    const sb = getClient();
+    if (!sb) return {};
+    const { data, error } = await sb.from("site_settings").select("*");
+    if (error) {
+      console.warn("fetchSiteSettings:", error.message);
+      return {};
+    }
+    const map = {};
+    (data || []).forEach((row) => {
+      map[row.key] = row.value;
+    });
+    return map;
+  }
+
+  async function saveSiteSetting(key, value) {
+    const sb = getClient();
+    if (!sb) throw new Error("Supabase belum terhubung.");
+    const { error } = await sb
+      .from("site_settings")
+      .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: "key" });
+    if (error) throw error;
+  }
+
   return {
     isConfigured,
     getClient,
@@ -369,6 +463,12 @@ window.StasyBackend = (() => {
     fetchPublicReviews,
     submitReview,
     replyReview,
-    fetchLiveLeaderboard
+    fetchLiveLeaderboard,
+    fetchFlashBundles,
+    upsertFlashBundle,
+    toggleFlashBundle,
+    deleteFlashBundle,
+    fetchSiteSettings,
+    saveSiteSetting
   };
 })();

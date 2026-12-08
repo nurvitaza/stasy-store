@@ -493,73 +493,80 @@ window.STORE_PRODUCTS = [
     "packages": [
       {
         "id": "chatgpt-1",
-        "group": "Sharing 8 user",
-        "label": "Sharing 8 user · 1 hari",
-        "price": 10000,
-        "stock": 2
+        "group": "Sharing",
+        "label": "Sharing · 1 hari",
+        "price": 8000,
+        "stock": 10
       },
       {
         "id": "chatgpt-2",
-        "group": "Sharing 8 user",
-        "label": "Sharing 8 user · 3 hari",
-        "price": 11000,
-        "stock": 2
+        "group": "Sharing",
+        "label": "Sharing · 3 hari",
+        "price": 12000,
+        "stock": 10
       },
       {
         "id": "chatgpt-3",
-        "group": "Sharing 8 user",
-        "label": "Sharing 8 user · 7 hari",
-        "price": 24000,
-        "stock": 2
+        "group": "Sharing",
+        "label": "Sharing · 7 hari",
+        "price": 16000,
+        "stock": 10
       },
       {
         "id": "chatgpt-4",
-        "group": "Sharing 8 user",
-        "label": "Sharing 8 user · 14 hari",
-        "price": 25000,
-        "stock": 2
+        "group": "Sharing",
+        "label": "Sharing · 14 hari",
+        "price": 23000,
+        "stock": 8
       },
       {
         "id": "chatgpt-5",
-        "group": "Sharing 8 user",
-        "label": "Sharing 8 user · 30 hari",
-        "price": 45000,
-        "stock": 2
+        "group": "Sharing 1 Bulan",
+        "label": "1 Bulan (8U)",
+        "price": 37000,
+        "stock": 8
       },
       {
         "id": "chatgpt-6",
-        "group": "Sharing 6 user plus",
-        "label": "Sharing 6 user plus · 30 hari",
-        "price": 50000,
-        "stock": 2
+        "group": "Sharing 1 Bulan",
+        "label": "1 Bulan (6U)",
+        "price": 57000,
+        "stock": 6
       },
       {
         "id": "chatgpt-7",
-        "group": "Sharing 3 user plus",
-        "label": "Sharing 3 user plus · 30 hari",
-        "price": 80000,
-        "stock": 2
+        "group": "Sharing 1 Bulan",
+        "label": "1 Bulan (3U)",
+        "price": 85000,
+        "stock": 4
       },
       {
         "id": "chatgpt-8",
-        "group": "Sharing 2 user plus",
-        "label": "Sharing 2 user plus · 30 hari",
-        "price": 115000,
-        "stock": 2
+        "group": "Sharing 3 Bulan",
+        "label": "3 Bulan (8U)",
+        "price": 95000,
+        "stock": 5
       },
       {
         "id": "chatgpt-9",
-        "group": "Private plus",
-        "label": "Private plus · 30 hari",
-        "price": 339000,
-        "stock": 2
+        "group": "Sharing 3 Bulan",
+        "label": "3 Bulan (6U)",
+        "price": 145000,
+        "stock": 4
       },
       {
         "id": "chatgpt-10",
-        "group": "Private plus",
-        "label": "Private plus · 30 hari (Apple Pay)",
-        "price": 339000,
-        "stock": 154
+        "group": "Sharing 3 Bulan",
+        "label": "3 Bulan (3U)",
+        "price": 215000,
+        "stock": 3
+      },
+      {
+        "id": "chatgpt-11",
+        "group": "Private",
+        "label": "1 Bulan (Full Garansi)",
+        "price": 220000,
+        "stock": 3
       }
     ]
   },
@@ -2572,12 +2579,12 @@ window.STORE_BUNDLES = [
   },
   {
     id: "bundle-ai-pro",
-    badge: "Hemat Rp11.000",
+    badge: "Hemat Rp9.000",
     title: "Paket Produktif AI",
-    subtitle: "Claude AI Pro 5U (7 Hari) + ChatGPT Sharing 8U (7 Hari)",
+    subtitle: "Claude AI Pro 5U (7 Hari) + ChatGPT Plus Sharing (7 Hari)",
     apps: ["claude", "chatgpt"],
-    originalPrice: 89000,
-    price: 78000,
+    originalPrice: 81000,
+    price: 72000,
     accent: "linear-gradient(135deg, rgba(217, 119, 87, 0.25), rgba(16, 163, 127, 0.25))"
   },
   {

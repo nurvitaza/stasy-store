@@ -47,8 +47,11 @@
     voucherInput: "",
     appliedVoucher: null,
     paymentProofDataUrl: "",
-    // v2 Live Cloud Reviews & Leaderboard
+    // v2 Live Cloud Reviews, Leaderboard, Flash Bundles & Settings
     cloudReviews: [],
+    cloudBundles: null,
+    editingBundleId: null,
+    marqueeList: [...CFG.marqueeItems],
     liveLeaderboard: {},
     liveLeaderboardLoaded: {}
   };
@@ -194,6 +197,82 @@
     return blocks.join("\n\n");
   }
 
+  // Parse package duration into days (e.g. "7 hari" -> 7, "1 bulan" -> 30, "1 tahun" -> 365, "Lifetime" -> null)
+  function parseDurationDaysFromItems(items) {
+    if (!Array.isArray(items) || !items.length) return 30;
+    const text = items.map((i) => `${i.pkgLabel || ""} ${i.productName || ""}`).join(" ").toLowerCase();
+    if (text.includes("lifetime")) return null;
+    const dayMatch = text.match(/(\d+)\s*hari/);
+    if (dayMatch) return Number(dayMatch[1]);
+    const monthMatch = text.match(/(\d+)\s*bulan/);
+    if (monthMatch) {
+      // Special rule: ChatGPT 1 bulan = 25 hari
+      if (text.includes("chatgpt") && Number(monthMatch[1]) === 1) return 25;
+      return Number(monthMatch[1]) * 30;
+    }
+    const yearMatch = text.match(/(\d+)\s*tahun/);
+    if (yearMatch) return Number(yearMatch[1]) * 365;
+    return 30;
+  }
+
+  function getExpiryMeta(expiresAtIso) {
+    if (!expiresAtIso) return null;
+    const exp = new Date(expiresAtIso);
+    if (Number.isNaN(exp.getTime())) return null;
+    const diffMs = exp.getTime() - Date.now();
+    const daysLeft = Math.ceil(diffMs / 86400000);
+    const dateStr = exp.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+    const inputDate = exp.toISOString().slice(0, 10);
+    if (daysLeft < 0) {
+      return { daysLeft, dateStr, inputDate, state: "expired", label: `🔴 Habis (${dateStr})`, cls: "st-cancelled" };
+    }
+    if (daysLeft <= 3) {
+      return {
+        daysLeft,
+        dateStr,
+        inputDate,
+        state: "expiring",
+        label: daysLeft === 0 ? `⏰ Habis Hari Ini!` : `⏰ Sisa ${daysLeft} hari (${dateStr})`,
+        cls: "st-pending"
+      };
+    }
+    return { daysLeft, dateStr, inputDate, state: "active", label: `🟢 Aktif · Sisa ${daysLeft} hari (${dateStr})`, cls: "st-completed" };
+  }
+
+  function renderMarqueeTrack(list) {
+    const marqueeTrack = document.getElementById("marqueeTrack");
+    if (!marqueeTrack) return;
+    const clean = Array.isArray(list) && list.length ? list : CFG.marqueeItems;
+    const items = [...clean, ...clean];
+    marqueeTrack.innerHTML = items
+      .map((t) => `<span>${escapeHtml(t)}</span><span class="marquee-dot"></span>`)
+      .join("");
+  }
+
+  const BUNDLE_ACCENTS = [
+    "linear-gradient(135deg, rgba(229, 9, 20, 0.25), rgba(245, 158, 11, 0.22))",
+    "linear-gradient(135deg, rgba(217, 119, 87, 0.25), rgba(16, 163, 127, 0.25))",
+    "linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(139, 92, 246, 0.24))"
+  ];
+
+  function getActiveFlashBundles() {
+    if (Array.isArray(state.cloudBundles)) {
+      return state.cloudBundles
+        .filter((b) => b.is_active !== false)
+        .map((b, idx) => ({
+          id: b.id,
+          badge: b.badge,
+          title: b.title,
+          subtitle: b.subtitle,
+          apps: [b.app_1 || "netflix", b.app_2 || "viu"],
+          originalPrice: Number(b.original_price || 0),
+          price: Number(b.price || 0),
+          accent: BUNDLE_ACCENTS[idx % BUNDLE_ACCENTS.length]
+        }));
+    }
+    return window.STORE_BUNDLES || [];
+  }
+
   // =========================================================
   // Static Shell Hydration
   // =========================================================
@@ -211,11 +290,7 @@
     document.getElementById("footerCopyright").textContent = `© ${CFG.copyrightYear} ${CFG.storeName}`;
 
     // Marquee items (duplicated for smooth loop)
-    const marqueeTrack = document.getElementById("marqueeTrack");
-    const items = [...CFG.marqueeItems, ...CFG.marqueeItems];
-    marqueeTrack.innerHTML = items
-      .map((t) => `<span>${escapeHtml(t)}</span><span class="marquee-dot"></span>`)
-      .join("");
+    renderMarqueeTrack(state.marqueeList);
 
     // Footer contacts
     const footerContacts = document.getElementById("footerContacts");
@@ -263,7 +338,7 @@
   }
 
   function renderFlashSaleSection() {
-    const bundles = window.STORE_BUNDLES || [];
+    const bundles = getActiveFlashBundles();
     if (!bundles.length) return "";
     const { h, m, s } = getCountdownParts();
     return `
@@ -316,7 +391,7 @@
   }
 
   function openBundleCheckout(bundleId) {
-    const b = (window.STORE_BUNDLES || []).find((x) => x.id === bundleId);
+    const b = getActiveFlashBundles().find((x) => x.id === bundleId);
     if (!b) return;
     openCheckoutModal(
       [
@@ -2008,6 +2083,20 @@
                       ${items.map((i) => `${escapeHtml(i.productName)} (${escapeHtml(i.pkgLabel)}) ×${i.qty}`).join(", ")}
                     </div>
                     ${
+                      (() => {
+                        const exp = getExpiryMeta(ord.expires_at);
+                        if (!exp) return "";
+                        return `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:7px">
+                          <span class="order-status-pill ${exp.cls}">${escapeHtml(exp.label)}</span>
+                          ${
+                            exp.state !== "active" && items[0]?.productId
+                              ? `<button type="button" class="btn-mini" data-renew-prod="${escapeHtml(items[0].productId)}">🔄 Perpanjang Paket</button>`
+                              : ""
+                          }
+                        </div>`;
+                      })()
+                    }
+                    ${
                       ord.voucher_code || ord.payment_proof
                         ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
                             ${ord.voucher_code ? `<span class="variant-chip variant-more">🎟️ ${escapeHtml(ord.voucher_code)} (−${formatIDR(ord.discount_amount || 0)})</span>` : ""}
@@ -2106,6 +2195,14 @@
     container.querySelector("[data-close-modal]").addEventListener("click", closeAllModals);
     const loginBtn = document.getElementById("ordersLoginBtn");
     if (loginBtn) loginBtn.addEventListener("click", () => openAuthModal("login"));
+
+    container.querySelectorAll("[data-renew-prod]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pid = btn.getAttribute("data-renew-prod");
+        closeAllModals();
+        openProductModal(pid);
+      });
+    });
 
     container.querySelectorAll("[data-copy-delivered]").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -2404,16 +2501,27 @@
     state.adminLoading = true;
     renderCurrentView();
     try {
-      const [orders, inventory, vouchers, reviews] = await Promise.all([
+      const [orders, inventory, vouchers, reviews, bundles, settings] = await Promise.all([
         SB.fetchAllOrders(),
         SB.fetchInventory(),
         SB.fetchAllVouchers().catch(() => []),
-        SB.fetchPublicReviews().catch(() => [])
+        SB.fetchPublicReviews().catch(() => []),
+        SB.fetchFlashBundles().catch(() => null),
+        SB.fetchSiteSettings().catch(() => ({}))
       ]);
       state.adminOrders = orders;
       state.adminInventory = inventory;
       state.adminVouchers = vouchers;
       state.cloudReviews = reviews;
+      if (Array.isArray(bundles)) state.cloudBundles = bundles;
+      if (Array.isArray(settings?.marquee) && settings.marquee.length) {
+        state.marqueeList = settings.marquee;
+        renderMarqueeTrack(state.marqueeList);
+      }
+      if (Array.isArray(settings?.notifications) && settings.notifications.length) {
+        state.notifications = settings.notifications;
+        renderNotifications();
+      }
     } catch (err) {
       showToast("Gagal memuat data admin: " + err.message);
     } finally {
@@ -2535,23 +2643,37 @@
         <button class="tab-pill ${state.adminTab === "orders" ? "active" : ""}" data-admin-tab="orders">Pesanan (${totalOrders})</button>
         <button class="tab-pill ${state.adminTab === "vault" ? "active" : ""}" data-admin-tab="vault">Gudang Akun (${availableVault})</button>
         <button class="tab-pill ${state.adminTab === "catalog" ? "active" : ""}" data-admin-tab="catalog">Produk & Harga</button>
+        <button class="tab-pill ${state.adminTab === "flash" ? "active" : ""}" data-admin-tab="flash">⚡ Flash Sale</button>
         <button class="tab-pill ${state.adminTab === "vouchers" ? "active" : ""}" data-admin-tab="vouchers">Voucher (${state.adminVouchers.length})</button>
         <button class="tab-pill ${state.adminTab === "reviews" ? "active" : ""}" data-admin-tab="reviews">Testimoni (${state.cloudReviews.length})</button>
+        <button class="tab-pill ${state.adminTab === "settings" ? "active" : ""}" data-admin-tab="settings">📢 Pengumuman</button>
       </div>
 
       ${state.adminLoading ? `<div class="empty-state"><p>Memuat data dari Supabase...</p></div>` : ""}
       ${!state.adminLoading && state.adminTab === "orders" ? renderAdminOrdersTab() : ""}
       ${!state.adminLoading && state.adminTab === "vault" ? renderAdminVaultTab() : ""}
       ${!state.adminLoading && state.adminTab === "catalog" ? renderAdminCatalogTab() : ""}
+      ${!state.adminLoading && state.adminTab === "flash" ? renderAdminFlashTab() : ""}
       ${!state.adminLoading && state.adminTab === "vouchers" ? renderAdminVouchersTab() : ""}
       ${!state.adminLoading && state.adminTab === "reviews" ? renderAdminReviewsTab() : ""}
+      ${!state.adminLoading && state.adminTab === "settings" ? renderAdminSettingsTab() : ""}
     `;
   }
 
   function renderAdminOrdersTab() {
-    const filtered = state.adminOrders.filter(
-      (o) => state.adminOrderFilter === "all" || o.status === state.adminOrderFilter
-    );
+    const expiringCount = state.adminOrders.filter((o) => {
+      const m = getExpiryMeta(o.expires_at);
+      return o.status === "completed" && m && (m.state === "expiring" || m.state === "expired");
+    }).length;
+
+    const filtered = state.adminOrders.filter((o) => {
+      if (state.adminOrderFilter === "all") return true;
+      if (state.adminOrderFilter === "expiring") {
+        const m = getExpiryMeta(o.expires_at);
+        return o.status === "completed" && m && (m.state === "expiring" || m.state === "expired");
+      }
+      return o.status === state.adminOrderFilter;
+    });
     const availableAccounts = state.adminInventory.filter((v) => v.status === "available");
 
     return `
@@ -2562,6 +2684,7 @@
             ["pending", "Menunggu"],
             ["processing", "Diproses"],
             ["completed", "Selesai"],
+            ["expiring", `⏰ Mau Habis / Expired (${expiringCount})`],
             ["cancelled", "Dibatalkan"]
           ]
             .map(
@@ -2590,12 +2713,32 @@
                       )
                     : "";
 
+                  const expMeta = getExpiryMeta(ord.expires_at);
+                  const pkgTitle = items[0] ? `${items[0].productName} (${items[0].pkgLabel})` : "Paket Premium";
+                  const waRemindUrl = ord.buyer_whatsapp
+                    ? buildWhatsAppUrl(
+                        ord.buyer_whatsapp.replace(/^0/, "62"),
+                        expMeta && expMeta.daysLeft < 0
+                          ? `Halo Kak ${ord.buyer_name}! Masa aktif paket *${pkgTitle}* (${ord.order_code}) di *${CFG.storeName}* telah berakhir pada ${expMeta.dateStr}.\n\nKalau mau perpanjang supaya lanjut terus, tinggal balas pesan ini atau order langsung di https://stasy.my.id ya! Terima kasih ✨`
+                          : `Halo Kak ${ord.buyer_name}! Mengingatkan masa aktif paket *${pkgTitle}* (${ord.order_code}) di *${CFG.storeName}* ${expMeta ? `tinggal *${expMeta.daysLeft} hari lagi* (berakhir ${expMeta.dateStr})` : "akan segera berakhir"}.\n\nKalau mau perpanjang supaya akunnya lanjut tanpa putus, tinggal balas pesan ini atau order di https://stasy.my.id ya! Terima kasih ✨`
+                      )
+                    : "";
+
+                  // Auto-suggest expiry date based on package duration if not set yet
+                  const suggestedDays = parseDurationDaysFromItems(items);
+                  const defaultExpDate = expMeta
+                    ? expMeta.inputDate
+                    : suggestedDays
+                      ? new Date(Date.now() + suggestedDays * 86400000).toISOString().slice(0, 10)
+                      : "";
+
                   return `
                     <article class="admin-order-card">
                       <div class="admin-order-top">
                         <div>
                           <strong>${escapeHtml(ord.order_code)}</strong>
                           <span class="order-status-pill ${st.cls}" style="margin-left:6px">${escapeHtml(st.label)}</span>
+                          ${expMeta ? `<span class="order-status-pill ${expMeta.cls}" style="margin-left:6px">${escapeHtml(expMeta.label)}</span>` : ""}
                           <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px">
                             ${escapeHtml(ord.buyer_name)} · ${escapeHtml(ord.buyer_email || "-")} ${ord.buyer_whatsapp ? `· WA: ${escapeHtml(ord.buyer_whatsapp)}` : ""}
                           </div>
@@ -2675,9 +2818,16 @@
                         <textarea class="input-control" rows="2" data-order-terms="${ord.id}" placeholder="📋 Syarat & Ketentuan akun/garansi (tampil di Pesanan Saya pembeli)...">${escapeHtml(ord.order_terms || buildOrderTermsText(items))}</textarea>
 
                         <div class="admin-inline-row">
-                          <input class="input-control" style="flex:1" data-order-note="${ord.id}" value="${escapeHtml(ord.admin_note || "")}" placeholder="Catatan tambahan untuk pembeli (opsional)..." />
+                          <label style="font-size:0.75rem;color:var(--text-muted);font-weight:700">⏰ Berakhir Tgl:</label>
+                          <input type="date" class="input-control" style="width:auto" data-order-expires="${ord.id}" value="${escapeHtml(defaultExpDate)}" />
+                          <input class="input-control" style="flex:1;min-width:170px" data-order-note="${ord.id}" value="${escapeHtml(ord.admin_note || "")}" placeholder="Catatan tambahan untuk pembeli..." />
                           <button type="button" class="btn-pill btn-primary-orange" style="height:38px" data-order-save="${ord.id}">Simpan & Kirim</button>
                           ${waReplyUrl ? `<a href="${waReplyUrl}" target="_blank" rel="noopener" class="btn-pill btn-whatsapp" style="height:38px">Kirim WA</a>` : ""}
+                          ${
+                            waRemindUrl && ord.status === "completed"
+                              ? `<a href="${waRemindUrl}" target="_blank" rel="noopener" class="btn-pill btn-outline" style="height:38px;border-color:rgba(251,191,36,0.45);color:#fcd34d">🔔 Ingatkan Perpanjang</a>`
+                              : ""
+                          }
                         </div>
                       </div>
                     </article>`;
@@ -2791,6 +2941,136 @@
             .join("")}
         </div>`
       ).join("")}
+    `;
+  }
+
+  function renderAdminFlashTab() {
+    const list = Array.isArray(state.cloudBundles) ? state.cloudBundles : (window.STORE_BUNDLES || []).map((b, i) => ({
+      id: b.id,
+      badge: b.badge,
+      title: b.title,
+      subtitle: b.subtitle,
+      app_1: b.apps?.[0] || "netflix",
+      app_2: b.apps?.[1] || "viu",
+      original_price: b.originalPrice,
+      price: b.price,
+      is_active: true,
+      sort_order: i + 1
+    }));
+    const editing = list.find((x) => x.id === state.editingBundleId) || null;
+
+    return `
+      <div class="panel-card" style="margin-bottom:16px">
+        <h3>${editing ? `✏️ Edit Paket Flash Sale: ${escapeHtml(editing.title)}` : "+ Tambah Paket Flash Sale Baru"}</h3>
+        <form class="form-stack" id="flashBundleForm">
+          <input type="hidden" id="fbIdInput" value="${escapeHtml(editing?.id || "")}" />
+          <div class="admin-inline-row">
+            <div style="flex:1.4;min-width:180px">
+              <label class="field-label" for="fbTitleInput">Judul Paket</label>
+              <input class="input-control" id="fbTitleInput" required value="${escapeHtml(editing?.title || "")}" placeholder="Contoh: Paket Marathon Drakor & Film" />
+            </div>
+            <div style="flex:1;min-width:140px">
+              <label class="field-label" for="fbBadgeInput">Badge Label Merah</label>
+              <input class="input-control" id="fbBadgeInput" required value="${escapeHtml(editing?.badge || "Hemat Rp10.000")}" placeholder="Contoh: Hemat Rp10.000" />
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="fbSubInput">Rincian Aplikasi & Durasi</label>
+            <input class="input-control" id="fbSubInput" required value="${escapeHtml(editing?.subtitle || "")}" placeholder="Contoh: Netflix 1P2U (30 Hari) + Viu Antilimit (30 Hari)" />
+          </div>
+          <div class="admin-inline-row">
+            <div style="flex:1;min-width:140px">
+              <label class="field-label" for="fbApp1Select">Logo Aplikasi 1</label>
+              <select class="input-control" id="fbApp1Select">
+                ${PRODUCTS.map((p) => `<option value="${escapeHtml(p.id)}" ${(editing?.app_1 || "netflix") === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+              </select>
+            </div>
+            <div style="flex:1;min-width:140px">
+              <label class="field-label" for="fbApp2Select">Logo Aplikasi 2</label>
+              <select class="input-control" id="fbApp2Select">
+                ${PRODUCTS.map((p) => `<option value="${escapeHtml(p.id)}" ${(editing?.app_2 || "viu") === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+              </select>
+            </div>
+            <div style="flex:0.8;min-width:120px">
+              <label class="field-label" for="fbOrigInput">Harga Coret (Rp)</label>
+              <input type="number" class="input-control" id="fbOrigInput" required min="0" value="${editing ? editing.original_price : 56000}" />
+            </div>
+            <div style="flex:0.8;min-width:120px">
+              <label class="field-label" for="fbPriceInput">Harga Promo (Rp)</label>
+              <input type="number" class="input-control" id="fbPriceInput" required min="0" value="${editing ? editing.price : 47000}" />
+            </div>
+          </div>
+          <div class="admin-inline-row">
+            <button type="submit" class="btn-pill btn-primary-orange">${editing ? "Simpan Perubahan" : "Simpan Paket Flash Sale"}</button>
+            ${editing ? `<button type="button" class="btn-pill btn-outline" id="fbCancelEditBtn">Batal Edit</button>` : ""}
+          </div>
+        </form>
+      </div>
+
+      <div class="vault-list">
+        ${list
+          .map(
+            (b) => `
+            <div class="vault-item">
+              <div class="admin-order-top">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div class="bundle-logos">
+                    <img src="${escapeHtml(getAppLogoPath(b.app_1 || "netflix"))}" alt="" />
+                    <img src="${escapeHtml(getAppLogoPath(b.app_2 || "viu"))}" alt="" />
+                  </div>
+                  <div>
+                    <strong>${escapeHtml(b.title)}</strong>
+                    <span class="order-status-pill ${b.is_active !== false ? "st-completed" : "st-cancelled"}" style="margin-left:6px">
+                      ${b.is_active !== false ? "Aktif" : "Nonaktif"}
+                    </span>
+                    <div style="font-size:0.78rem;color:var(--text-muted)">${escapeHtml(b.subtitle)}</div>
+                    <div style="font-size:0.8rem;margin-top:2px">
+                      <span style="text-decoration:line-through;color:var(--text-soft)">${formatIDR(b.original_price)}</span>
+                      → <strong style="color:var(--sky)">${formatIDR(b.price)}</strong>
+                      · <span style="color:#fdba74">${escapeHtml(b.badge)}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="admin-inline-row">
+                  <button type="button" class="btn-mini" style="background:#0284c7" data-fb-edit="${escapeHtml(b.id)}">Edit</button>
+                  <button type="button" class="btn-mini" data-fb-toggle="${escapeHtml(b.id)}" data-fb-active="${b.is_active !== false ? "0" : "1"}">
+                    ${b.is_active !== false ? "Matikan" : "Aktifkan"}
+                  </button>
+                  <button type="button" class="btn-mini" style="background:var(--rose-text)" data-fb-del="${escapeHtml(b.id)}">Hapus</button>
+                </div>
+              </div>
+            </div>`
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  function renderAdminSettingsTab() {
+    return `
+      <div class="info-split">
+        <div class="panel-card">
+          <h3>📢 Running Text Pengumuman Atas (Marquee)</h3>
+          <p style="margin:0 0 10px;font-size:0.8rem;color:var(--text-muted)">Tulis 1 kalimat pengumuman per baris — langsung tampil berjalan di bagian atas seluruh halaman.</p>
+          <textarea class="input-control" id="adminMarqueeTextarea" rows="5">${escapeHtml(state.marqueeList.join("\n"))}</textarea>
+          <button type="button" class="btn-pill btn-primary-orange" id="saveMarqueeBtn" style="margin-top:10px">Simpan Running Text</button>
+        </div>
+
+        <div class="panel-card">
+          <h3>🔔 Kirim Info ke Lonceng Notifikasi Pengunjung</h3>
+          <form class="form-stack" id="adminNotifForm">
+            <div>
+              <label class="field-label" for="anTitle">Judul Notifikasi</label>
+              <input class="input-control" id="anTitle" required placeholder="Contoh: Restock Spotify & Netflix Ready!" />
+            </div>
+            <div>
+              <label class="field-label" for="anDesc">Isi Pesan</label>
+              <textarea class="input-control" id="anDesc" rows="2" required placeholder="Tulis info promo atau restock terbaru..."></textarea>
+            </div>
+            <button type="submit" class="btn-pill btn-primary-sky">Kirim ke Lonceng Pengunjung</button>
+          </form>
+        </div>
+      </div>
     `;
   }
 
@@ -2942,12 +3222,21 @@
         const delivered_account = document.querySelector(`[data-order-delivered="${orderId}"]`)?.value.trim() || "";
         const order_terms = document.querySelector(`[data-order-terms="${orderId}"]`)?.value.trim() || "";
         const admin_note = document.querySelector(`[data-order-note="${orderId}"]`)?.value.trim() || "";
+        const rawExpDate = document.querySelector(`[data-order-expires="${orderId}"]`)?.value || "";
+        const expires_at =
+          status === "completed" && rawExpDate
+            ? new Date(`${rawExpDate}T23:59:59+07:00`).toISOString()
+            : status === "cancelled"
+              ? null
+              : undefined;
         const pickedVaultId = document.querySelector(`[data-order-vault-pick="${orderId}"]`)?.value || "";
 
         btn.disabled = true;
         btn.textContent = "Menyimpan...";
         try {
-          await SB.updateOrder(orderId, { status, delivered_account, order_terms, admin_note });
+          const updateFields = { status, delivered_account, order_terms, admin_note };
+          if (expires_at !== undefined) updateFields.expires_at = expires_at;
+          await SB.updateOrder(orderId, updateFields);
           if (pickedVaultId) {
             const pickedItem = state.adminInventory.find((v) => v.id === pickedVaultId);
             await SB.markInventoryDelivered(pickedVaultId, orderId);
@@ -3142,6 +3431,122 @@
         }
       });
     });
+
+    // Flash Sale Bundle Admin handlers
+    const fbForm = document.getElementById("flashBundleForm");
+    if (fbForm) {
+      fbForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await SB.upsertFlashBundle({
+            id: document.getElementById("fbIdInput").value.trim() || undefined,
+            title: document.getElementById("fbTitleInput").value,
+            badge: document.getElementById("fbBadgeInput").value,
+            subtitle: document.getElementById("fbSubInput").value,
+            app_1: document.getElementById("fbApp1Select").value,
+            app_2: document.getElementById("fbApp2Select").value,
+            original_price: document.getElementById("fbOrigInput").value,
+            price: document.getElementById("fbPriceInput").value,
+            is_active: true
+          });
+          state.editingBundleId = null;
+          showToast("Paket Flash Sale berhasil disimpan!");
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal simpan Flash Sale: " + err.message);
+        }
+      });
+    }
+
+    const fbCancelBtn = document.getElementById("fbCancelEditBtn");
+    if (fbCancelBtn) {
+      fbCancelBtn.addEventListener("click", () => {
+        state.editingBundleId = null;
+        renderCurrentView();
+      });
+    }
+
+    document.querySelectorAll("[data-fb-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.editingBundleId = btn.getAttribute("data-fb-edit");
+        renderCurrentView();
+        window.scrollTo({ top: 180, behavior: "smooth" });
+      });
+    });
+
+    document.querySelectorAll("[data-fb-toggle]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-fb-toggle");
+        const nextActive = btn.getAttribute("data-fb-active") === "1";
+        try {
+          await SB.toggleFlashBundle(id, nextActive);
+          showToast(`Flash Sale ${nextActive ? "diaktifkan" : "dinonaktifkan"}.`);
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal ubah status Flash Sale: " + err.message);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-fb-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-fb-del");
+        try {
+          await SB.deleteFlashBundle(id);
+          showToast("Paket Flash Sale dihapus.");
+          await loadAdminData();
+        } catch (err) {
+          showToast("Gagal hapus Flash Sale: " + err.message);
+        }
+      });
+    });
+
+    // Announcements & Broadcast Notification handlers
+    const saveMarqueeBtn = document.getElementById("saveMarqueeBtn");
+    if (saveMarqueeBtn) {
+      saveMarqueeBtn.addEventListener("click", async () => {
+        const lines = (document.getElementById("adminMarqueeTextarea")?.value || "")
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (!lines.length) {
+          showToast("Isi minimal 1 baris running text.");
+          return;
+        }
+        try {
+          await SB.saveSiteSetting("marquee", lines);
+          state.marqueeList = lines;
+          renderMarqueeTrack(lines);
+          showToast("Running text pengumuman berhasil diperbarui live!");
+        } catch (err) {
+          showToast("Gagal simpan running text: " + err.message);
+        }
+      });
+    }
+
+    const adminNotifForm = document.getElementById("adminNotifForm");
+    if (adminNotifForm) {
+      adminNotifForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const newNotif = {
+          id: "n-" + Date.now(),
+          title: document.getElementById("anTitle").value.trim(),
+          desc: document.getElementById("anDesc").value.trim(),
+          time: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short" }),
+          unread: true
+        };
+        const updatedList = [newNotif, ...state.notifications].slice(0, 10);
+        try {
+          await SB.saveSiteSetting("notifications", updatedList);
+          state.notifications = updatedList;
+          renderNotifications();
+          adminNotifForm.reset();
+          showToast("Notifikasi berhasil dikirim ke lonceng semua pengunjung!");
+        } catch (err) {
+          showToast("Gagal kirim notifikasi: " + err.message);
+        }
+      });
+    }
 
     // Live Catalog Price & Stock Save
     document.querySelectorAll("[data-cat-save]").forEach((btn) => {
@@ -3361,13 +3766,24 @@
 
   (async function bootBackend() {
     if (!SB.isConfigured()) return;
-    const [, , cloudRevs] = await Promise.all([
+    const [, , cloudRevs, cloudBundles, settings] = await Promise.all([
       refreshAuthSession(),
       syncCatalogOverridesFromCloud(),
-      SB.fetchPublicReviews().catch(() => [])
+      SB.fetchPublicReviews().catch(() => []),
+      SB.fetchFlashBundles().catch(() => null),
+      SB.fetchSiteSettings().catch(() => ({}))
     ]);
     state.cloudReviews = cloudRevs || [];
-    if (state.route === "1") renderCurrentView();
+    if (Array.isArray(cloudBundles)) state.cloudBundles = cloudBundles;
+    if (Array.isArray(settings?.marquee) && settings.marquee.length) {
+      state.marqueeList = settings.marquee;
+      renderMarqueeTrack(state.marqueeList);
+    }
+    if (Array.isArray(settings?.notifications) && settings.notifications.length) {
+      state.notifications = settings.notifications;
+      renderNotifications();
+    }
+    if (state.route === "1" || state.route === "3") renderCurrentView();
     if (state.route === "5") loadLiveLeaderboardForTab(state.leaderboardTab);
     if (state.route === "admin" && state.isAdmin) {
       loadAdminData();
